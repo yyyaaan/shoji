@@ -5,7 +5,7 @@ The current state of Shoji: what's next, what to watch out for, and why things a
 ## Status
 
 - **Released:** v0.10.1: a review pass (four small fixes, shared UI types in their own files, sturdier tests).
-- **In progress (`popup-window`):** the quick terminal in its own floating window, Esc to close it at the prompt, the ⇧⌘K scratchpad, and View › Read Markdown with mdv; committed, with F Review's fixes on top (uncommitted).
+- **In progress (`popup-window`):** the quick terminal in its own floating window, Esc to close it at the prompt, the ⇧⌘K scratchpad, and View › Read Markdown with mdv.
 - **Next up:** the user's check of the floating windows under Now, a version bump, then merge.
 - **Blockers:** none.
 

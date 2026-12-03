@@ -42,7 +42,8 @@ struct LaunchContext: Sendable {
         let deadline = Date.now.addingTimeInterval(5)
         while process.isRunning, Date.now < deadline { usleep(50_000) }
         guard !process.isRunning else {
-            process.terminate()
+            // An interactive shell ignores SIGTERM.
+            kill(process.processIdentifier, SIGKILL)
             return false
         }
         return process.terminationStatus == 0

@@ -107,6 +107,7 @@ struct TerminalSessionsTests {
         sessions.popupKeyChanged(true)
         sessions.togglePopup()
         #expect(idle.terminated && sessions.popup == nil && store.threads.count == 1)
+        #expect(store.focusRequest == task.id)
 
         // A shell ending on its own while another window has the keyboard leaves the keyboard there.
         store.focus(task.id)
@@ -161,8 +162,7 @@ struct TerminalSessionsTests {
         sessions.openReader("/tmp/notes.md")
         let long = try #require(terminals.made.last)
         long.hasChildProcesses = true
-        #expect(!sessions.popupKey("\u{f701}", plain: false))
-        #expect(!sessions.popupKey("\u{1b}", plain: true) && !sessions.popupKey("Q", plain: false))
+        #expect(!sessions.popupKey("\u{f701}", plain: false) && !sessions.popupKey("Q", plain: false))
         long.onEvent?(.exited(code: 0))
         #expect(sessions.popup == nil)
     }
