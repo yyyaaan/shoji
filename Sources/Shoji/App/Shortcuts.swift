@@ -30,6 +30,7 @@ extension Shortcut {
     static let openInVSCode = Shortcut(title: "Open in VS Code", key: "e", modifiers: [.command, .option, .shift])
     static let openInZed = Shortcut(title: "Open in Zed", key: "e", modifiers: [.command, .shift])
     static let quickTerminal = Shortcut(title: "Quick Terminal", key: "k", hint: "in this thread's folder")
+    static let scratchpad = Shortcut(title: "Scratchpad", key: "k", modifiers: [.command, .shift], hint: "kept as you type")
     static let showInYourPane = Shortcut(title: "Show a Card in Your Pane", key: " ", modifiers: .option, keyLabel: "Click")
     static let recentThread = Shortcut(title: "Previous Thread", key: .tab, modifiers: .control, hint: "hold ⌃ for more")
     static let recentThreadReversed = Shortcut(title: "Recent Threads, Oldest First", key: .tab, modifiers: [.control, .shift])
@@ -68,7 +69,7 @@ struct ShortcutSection: Identifiable {
 
     static let columns: [[ShortcutSection]] = [
         [
-            ShortcutSection(title: "Threads", symbol: "rectangle.stack", shortcuts: [.newThread, .jumpToThread, .jumpToMoonThread, .showInYourPane, .recentThread, .recentThreadReversed, .nextNeedingYou, .quickTerminal, .openInVSCode, .openInZed, .closeThread, .reopenClosed]),
+            ShortcutSection(title: "Threads", symbol: "rectangle.stack", shortcuts: [.newThread, .jumpToThread, .jumpToMoonThread, .showInYourPane, .recentThread, .recentThreadReversed, .nextNeedingYou, .quickTerminal, .scratchpad, .openInVSCode, .openInZed, .closeThread, .reopenClosed]),
             ShortcutSection(title: "Panes", symbol: "rectangle.split.2x1", shortcuts: [.nextPane, .previousPane, .splitRight, .splitDown, .toggleMaximize]),
         ],
         [
@@ -86,9 +87,11 @@ extension FocusedValues {
 struct ShojiCommands: Commands {
     let store: ThreadStore
     let sessions: TerminalSessions
+    let scratchpad: Scratchpad
     let notifier: Notifier?
     @AppStorage(TextZoom.storageKey) private var textZoom = 1.0
     @AppStorage(InterfaceSize.storageKey) private var interfaceSize = 1.0
+    @AppStorage(TerminalSessions.readsMarkdownKey) private var readsMarkdown = false
     @FocusedBinding(\.showsShortcuts) private var showsShortcuts
 
     var body: some Commands {
@@ -99,13 +102,18 @@ struct ShojiCommands: Commands {
         CommandGroup(replacing: .newItem) {
             button(.newThread) { store.newThread() }
             button(.quickTerminal) { sessions.togglePopup() }
+            button(.scratchpad) { scratchpad.toggle() }
         }
 
-        // Off in the Hub, where the focused pane is out of sight. On an empty pane it closes the pane, the last one excepted.
+        // Off in the Hub, where the focused pane is out of sight. On an empty pane it closes the pane, the last one excepted;
+        // with the quick terminal's or the scratchpad's window at the keyboard, it closes that.
         CommandGroup(replacing: .saveItem) {
+            let inPopup = sessions.popup?.isKey == true || scratchpad.isKey
             let emptyPane = store.focusedThreadId == nil ? store.focusedPaneId.flatMap { store.layout.panes.contains($0) ? $0 : nil } : nil
-            Button(emptyPane == nil || sessions.popup != nil ? Shortcut.closeThread.title : "Close Pane") {
-                if sessions.popup != nil {
+            Button(emptyPane == nil || inPopup ? Shortcut.closeThread.title : "Close Pane") {
+                if scratchpad.isKey {
+                    scratchpad.close()
+                } else if inPopup {
                     sessions.closePopup()
                 } else if let emptyPane {
                     store.closePane(emptyPane)
@@ -114,7 +122,7 @@ struct ShojiCommands: Commands {
                 }
             }
             .keyboardShortcut(Shortcut.closeThread.key, modifiers: Shortcut.closeThread.modifiers)
-            .disabled((store.focusedPaneId == nil || store.showsHub || (emptyPane != nil && store.layout.panes.count < 2)) && sessions.popup == nil)
+            .disabled((store.focusedPaneId == nil || store.showsHub || (emptyPane != nil && store.layout.panes.count < 2)) && !inPopup)
             button(.reopenClosed) { store.reopenClosed() }
                 .disabled(!store.canReopenClosed)
         }
@@ -220,6 +228,10 @@ struct ShojiCommands: Commands {
                 button(.paneActualSize) { store.focusedThreadId.map { store.stepTextSize(of: $0, by: nil, global: textZoom) } }
             }
             .disabled(store.focusedThreadId == nil)
+            Divider()
+            // ⌘-click a .md path; greyed out until the login shell finds mdv.
+            Toggle("Read Markdown with mdv", isOn: $readsMarkdown)
+                .disabled(!sessions.markdownReaderFound)
             Divider()
         }
 

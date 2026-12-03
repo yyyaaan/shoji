@@ -3,6 +3,7 @@ import SwiftUI
 struct MainView: View {
     @Environment(ThreadStore.self) private var store
     @Environment(TerminalSessions.self) private var sessions: TerminalSessions?
+    @Environment(Scratchpad.self) private var scratchpad: Scratchpad?
     /// Interface size (chrome); terminal text is `textZoom`.
     @AppStorage(InterfaceSize.storageKey) private var zoom = 1.0
     @AppStorage(TextZoom.storageKey) private var textZoom = 1.0
@@ -76,10 +77,31 @@ struct MainView: View {
                     .environment(\.zoom, zoom)
             }
         }
-        .overlay {
-            if let popup = sessions?.popup {
-                QuickTerminal(popup: popup) { sessions?.closePopup() }
-                    .environment(\.zoom, zoom)
+        .background {
+            if let sessions, let popup = sessions.popup {
+                FloatingPanelHost(
+                    content: AnyView(QuickTerminal(popup: popup).environment(\.zoom, zoom)),
+                    place: { QuickTerminal.place(in: $0, zoom: zoom) },
+                    onKey: { sessions.popupKey($0, plain: $1) },
+                    onKeyChange: sessions.popupKeyChanged
+                )
+                // A fresh window for each opening.
+                .id(popup.thread.id)
+            }
+        }
+        .background {
+            if let scratchpad, scratchpad.isOpen {
+                FloatingPanelHost(
+                    content: AnyView(ScratchpadView(scratchpad: scratchpad).environment(\.zoom, zoom)),
+                    place: { Scratchpad.place(in: $0, zoom: zoom) },
+                    onKey: { key, plain in
+                        guard plain, key == "\u{1b}" else { return false }
+                        scratchpad.close()
+                        return true
+                    },
+                    onKeyChange: { scratchpad.isKey = $0 },
+                    focusRequest: scratchpad.focusRequest
+                )
             }
         }
         .overlay {
@@ -107,9 +129,9 @@ struct MainView: View {
         }
         .onChange(of: store.threads.map(\.textSteps)) { sessions?.applyTextSizes() }
         .onChange(of: store.renameRequest) { _, id in draftTitle = id.flatMap(store.thread)?.title ?? "" }
-        // A hidden terminal mustn't keep the keyboard.
+        // A hidden terminal mustn't keep the keyboard. The main window, never the quick terminal's (it can't be main).
         .onChange(of: inHub) { _, inHub in
-            if inHub { NSApp.keyWindow?.makeFirstResponder(nil) }
+            if inHub { NSApp.mainWindow?.makeFirstResponder(nil) }
         }
         .onAppear {
             RecentSwitchKeys.install(store: store)

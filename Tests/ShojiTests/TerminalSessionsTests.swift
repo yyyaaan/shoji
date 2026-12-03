@@ -7,13 +7,16 @@ struct TerminalSessionsTests {
     final class FakeBackend: TerminalBackend {
         let view = NSView()
         var onEvent: ((TerminalEvent) -> Void)?
+        var onOpenLink: ((String) -> Bool)?
         var launches: [TerminalLaunch] = []
         var terminated = false
         var fontSize: CGFloat = 0
+        var focused = 0
+        var hasChildProcesses = false
 
         func start(_ launch: TerminalLaunch) { launches.append(launch) }
         func terminate() { terminated = true }
-        func focus() {}
+        func focus() { focused += 1 }
         func setFontSize(_ size: CGFloat) { fontSize = size }
         func setBackgroundOpacity(_ opacity: Double) {}
         func paste(_ text: String) {}
@@ -92,14 +95,37 @@ struct TerminalSessionsTests {
         sessions.sync()
         store.focus(task.id)
 
-        // It opens in your thread's folder, and an idle shell just ends.
+        // It opens in your thread's folder. Its window stays open beside the panes: ⌘K brings it back
+        // to the keyboard, and closes it only from there. An idle shell just ends.
         sessions.togglePopup()
         let idle = try #require(terminals.made.last)
         #expect(idle.launches.first?.directory == "/tmp")
         idle.onEvent?(.focused)
         #expect(store.focusedThreadId == task.id)
         sessions.togglePopup()
+        #expect(idle.focused == 1 && sessions.popup != nil)
+        sessions.popupKeyChanged(true)
+        sessions.togglePopup()
         #expect(idle.terminated && sessions.popup == nil && store.threads.count == 1)
+        #expect(store.focusRequest == task.id)
+
+        // A shell ending on its own while another window has the keyboard leaves the keyboard there.
+        store.focus(task.id)
+        sessions.togglePopup()
+        terminals.made.last?.onEvent?(.exited(code: 0))
+        #expect(sessions.popup == nil && store.focusRequest == nil)
+
+        // Esc closes it only while nothing runs under its shell.
+        sessions.togglePopup()
+        let escaped = try #require(terminals.made.last)
+        escaped.hasChildProcesses = true
+        #expect(!sessions.popupKey("\u{1b}", plain: true) && sessions.popup != nil)
+        escaped.hasChildProcesses = false
+        escaped.onEvent?(.commandStarted("vim"))
+        #expect(!sessions.popupKey("\u{1b}", plain: true) && sessions.popup != nil)
+        escaped.onEvent?(.commandFinished(0))
+        #expect(!sessions.popupKey("q", plain: true) && sessions.popup != nil)
+        #expect(sessions.popupKey("\u{1b}", plain: true) && sessions.popup == nil && escaped.terminated)
 
         // Still running something: the same shell becomes a card after yours, without a pane.
         sessions.togglePopup()
@@ -121,6 +147,42 @@ struct TerminalSessionsTests {
         sessions.togglePopup()
         terminals.made.last?.onEvent?(.exited(code: 0))
         #expect(sessions.popup == nil)
+
+        // mdv reads a file in its place. A short file prints and mdv exits: the window stays until q or Esc.
+        sessions.openReader("/tmp/notes.md")
+        let short = try #require(terminals.made.last)
+        #expect(short.launches.first?.arguments == ["-l", "-i", "-c", "exec mdv -images always -- /tmp/notes.md"])
+        #expect(short.launches.first?.directory == "/tmp" && short.launches.first?.environment["SHOJI_ZSH"] == nil)
+        short.onEvent?(.exited(code: 0))
+        #expect(sessions.popup?.reader?.finished == true)
+        #expect(!sessions.popupKey("j", plain: true) && sessions.popup != nil)
+        #expect(sessions.popupKey("q", plain: true) && sessions.popup == nil)
+
+        // A long one waits in the pager: its q reaches mdv, and the window goes when mdv does.
+        sessions.openReader("/tmp/notes.md")
+        let long = try #require(terminals.made.last)
+        long.hasChildProcesses = true
+        #expect(!sessions.popupKey("\u{f701}", plain: false) && !sessions.popupKey("Q", plain: false))
+        long.onEvent?(.exited(code: 0))
+        #expect(sessions.popup == nil)
+    }
+
+    @Test func clickedMarkdownPathsResolveFromTheThreadsFolder() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "md-\(UUID())")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try "# Plan".write(to: folder.appending(path: "PLAN.md"), atomically: true, encoding: .utf8)
+        try "x".write(to: folder.appending(path: "main.swift"), atomically: true, encoding: .utf8)
+        let dir = folder.path(percentEncoded: false)
+        let plan = (folder.appending(path: "PLAN.md").path(percentEncoded: false) as NSString).standardizingPath
+
+        #expect(TerminalSessions.markdownPath(for: "PLAN.md", in: dir) == plan)
+        #expect(TerminalSessions.markdownPath(for: "./PLAN.md:12", in: dir) == plan)
+        #expect(TerminalSessions.markdownPath(for: "PLAN.md:12:4", in: dir) == plan)
+        #expect(TerminalSessions.markdownPath(for: "file://" + plan, in: "/") == plan)
+        #expect(TerminalSessions.markdownPath(for: "main.swift", in: dir) == nil)
+        #expect(TerminalSessions.markdownPath(for: "README.md", in: dir) == nil)
+        #expect(TerminalSessions.markdownPath(for: "https://example.com/a.md", in: dir) == nil)
     }
 
     @Test func agentsInAContainerReportThroughTheirTerminal() throws {

@@ -6,6 +6,10 @@ import SwiftTerm
 final class SwiftTermBackend: TerminalBackend, LocalProcessTerminalViewDelegate {
     var onEvent: ((TerminalEvent) -> Void)?
     var view: NSView { terminalView }
+    var onOpenLink: ((String) -> Bool)? {
+        get { relay.onOpenLink }
+        set { relay.onOpenLink = newValue }
+    }
 
     private let terminalView: ShojiTerminalView
     private let relay: DelegateRelay
@@ -43,12 +47,20 @@ final class SwiftTermBackend: TerminalBackend, LocalProcessTerminalViewDelegate 
 
     func focus() {
         guard let window = terminalView.window else { return }
+        window.makeKey()
         if window.firstResponder === terminalView {
             // AppKit reports nothing when focus doesn't move; say so, or the request never settles.
             onEvent?(.focused)
         } else {
             window.makeFirstResponder(terminalView)
         }
+    }
+
+    var hasChildProcesses: Bool {
+        let pid = terminalView.process.shellPid
+        guard pid > 0 else { return false }
+        var children = [pid_t](repeating: 0, count: 16)
+        return proc_listchildpids(pid, &children, Int32(children.count * MemoryLayout<pid_t>.size)) > 0
     }
 
     func setFontSize(_ size: CGFloat) {
@@ -123,6 +135,7 @@ final class ShojiTerminalView: LocalProcessTerminalView {
 private final class DelegateRelay: TerminalViewDelegate {
     unowned let view: ShojiTerminalView
     var onEvent: ((TerminalEvent) -> Void)?
+    var onOpenLink: ((String) -> Bool)?
 
     init(view: ShojiTerminalView) {
         self.view = view
@@ -155,6 +168,7 @@ private final class DelegateRelay: TerminalViewDelegate {
     }
 
     func requestOpenLink(source: TerminalView, link: String, params: [String: String]) {
+        if onOpenLink?(link) == true { return }
         view.requestOpenLink(source: source, link: link, params: params)
     }
 

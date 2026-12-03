@@ -28,6 +28,27 @@ struct LaunchContext: Sendable {
         )
     }
 
+    /// The login shell finds `name` on its PATH, which has `.zshrc`'s additions the app's own lacks. Blocks up to 5 s
+    /// (an rc file waiting on a terminal counts as not found); keep it off the main actor.
+    func finds(_ name: String) -> Bool {
+        let process = Process()
+        process.executableURL = URL(filePath: shell)
+        process.arguments = ["-l", "-i", "-c", "command -v \(name.shellQuoted)"]
+        process.environment = environment.filter { !$0.key.hasPrefix("SHOJI_") }
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = FileHandle.nullDevice
+        process.standardError = FileHandle.nullDevice
+        guard (try? process.run()) != nil else { return false }
+        let deadline = Date.now.addingTimeInterval(5)
+        while process.isRunning, Date.now < deadline { usleep(50_000) }
+        guard !process.isRunning else {
+            // An interactive shell ignores SIGTERM.
+            kill(process.processIdentifier, SIGKILL)
+            return false
+        }
+        return process.terminationStatus == 0
+    }
+
     /// Copies the bundled loader to `<support>/zsh/.zshenv` (a dotfile doesn't survive the resource copy).
     private static func installZsh(in supportFolder: URL) -> Zsh? {
         guard let loader = Bundle.main.url(forResource: "zshenv", withExtension: nil),
@@ -53,6 +74,15 @@ extension ShojiThread {
             environment: launchEnvironment(context),
             directory: startDirectory
         )
+    }
+
+    /// A command in place of the prompt, through the login shell for its PATH; no zsh integration.
+    func launch(running command: String, in context: LaunchContext) -> TerminalLaunch {
+        var bare = context
+        bare.zsh = nil
+        var launch = launch(in: bare)
+        launch.arguments = ["-l", "-i", "-c", "exec " + command]
+        return launch
     }
 
     /// Set by Xcode, launchd, a parent Claude Code or a Shoji that launched this one; children shouldn't inherit them.
