@@ -5,6 +5,7 @@ import SwiftUI
 struct ShojiApp: App {
     @State private var store: ThreadStore
     @State private var sessions: TerminalSessions
+    @State private var scratchpad: Scratchpad
     @State private var notifier: Notifier?
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     private let hookServer: HookServer?
@@ -36,8 +37,15 @@ struct ShojiApp: App {
             let saved = ThreadFile.load(from: fileURL)
             store = ThreadStore(threads: saved?.threads ?? [], layout: saved?.layout ?? PaneLayout(), fileURL: fileURL)
             store.hachiOnFinish = UserDefaults.standard.object(forKey: Self.hachiOnFinishKey) as? Bool ?? true
+        }
+        let scratchpad = Scratchpad(fileURL: Self.isHeadless ? nil : Self.supportFolder.appending(path: "scratchpad.txt"))
+        _scratchpad = State(initialValue: scratchpad)
+        if !Self.isHeadless {
             NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
-                MainActor.assumeIsolated { store.saveNow() }
+                MainActor.assumeIsolated {
+                    store.saveNow()
+                    scratchpad.saveNow()
+                }
             }
         }
         let socketPath = Self.isHeadless ? "" : Self.supportFolder.appending(path: "hook.sock").path(percentEncoded: false)
@@ -50,6 +58,7 @@ struct ShojiApp: App {
         if !Self.isHeadless {
             AppDelegate.store = store
             AppDelegate.sessions = sessions
+            sessions.lookForMarkdownReader()
         }
     }
 
@@ -58,6 +67,7 @@ struct ShojiApp: App {
             MainView()
                 .environment(store)
                 .environment(sessions)
+                .environment(scratchpad)
                 .onChange(of: store.threads.map(\.id), initial: true) { sessions.sync() }
                 .onChange(of: store.hachiOnFinish) { _, isOn in
                     if !Self.isHeadless { UserDefaults.standard.set(isOn, forKey: Self.hachiOnFinishKey) }
@@ -67,7 +77,7 @@ struct ShojiApp: App {
         .windowResizability(.contentMinSize)
         .windowStyle(.hiddenTitleBar)
         .windowBackgroundDragBehavior(.enabled)
-        .commands { ShojiCommands(store: store, sessions: sessions, notifier: notifier) }
+        .commands { ShojiCommands(store: store, sessions: sessions, scratchpad: scratchpad, notifier: notifier) }
     }
 
     private static func startHookServer(at path: String, feeding store: ThreadStore) -> HookServer? {

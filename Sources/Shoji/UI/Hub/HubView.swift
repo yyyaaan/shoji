@@ -4,6 +4,7 @@ import SwiftUI
 struct HubView: View {
     @Environment(ThreadStore.self) private var store
     @Environment(TerminalSessions.self) private var sessions: TerminalSessions?
+    @Environment(Scratchpad.self) private var scratchpad: Scratchpad?
     @Environment(\.zoom) private var zoom
     @State private var width: CGFloat = 0
 
@@ -45,10 +46,11 @@ struct HubView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .scrollIndicators(.automatic)
         .background {
-            // Esc as a key equivalent, since nothing here holds focus; off while ⌘K's shell needs it.
+            // Esc as a key equivalent, since nothing here holds focus; off while a floating window has the keyboard,
+            // since SwiftUI may look in the main window's shortcuts too.
             Button("Back to Threads") { store.showsHub = false }
                 .keyboardShortcut(.cancelAction)
-                .disabled(sessions?.popup != nil)
+                .disabled(sessions?.popup?.isKey == true || scratchpad?.isKey == true)
                 .opacity(0)
                 .accessibilityHidden(true)
         }

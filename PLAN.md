@@ -4,9 +4,9 @@ The current state of Shoji: what's next, what to watch out for, and why things a
 
 ## Status
 
-- **Released:** v0.10.0: moon and mountain cards with ⌥⌘1–9 for the moon ones; pane layouts on ⌃⌘1–4.
-- **In progress (`code-health`, v0.10.1):** a review pass: four small fixes, shared UI types in their own files, sturdier tests.
-- **Next up:** the user's check of the review pass under Now, then merge.
+- **Released:** v0.10.1: a review pass (four small fixes, shared UI types in their own files, sturdier tests).
+- **In progress (`popup-window`):** the quick terminal in its own floating window, Esc to close it at the prompt, the ⇧⌘K scratchpad, and View › Read Markdown with mdv. Not committed.
+- **Next up:** the user's check of the floating windows under Now, a version bump, then merge.
 - **Blockers:** none.
 
 ## Tasks
@@ -14,6 +14,11 @@ The current state of Shoji: what's next, what to watch out for, and why things a
 Priorities follow the user's wishes. Keep items one line, small enough for one PR.
 
 ### Now (the user's checks)
+- [ ] Floating windows in Split View (compact, a full-screen tile): ⌘K and ⇧⌘K open inside the tile, can be dragged and resized there, and close cleanly
+- [ ] Floating windows (only window frames and focus were checked, through a probe; nothing pressed or seen): ⌘K and ⇧⌘K windows look right (glass header, solid body, rounded corners, shadow), drag by the header, resize from the edges, have no window buttons, and open fresh at the default place each time; clicking a pane leaves them open and typing goes to the pane; ⌘K / ⇧⌘K bring them back, then close them; ⌘W closes the one at the keyboard, else the thread; in Split View (compact) they fit
+- [ ] Esc closes the quick terminal at an idle prompt, but reaches vim, fzf's ⌃R, less and Claude Code while they run; Esc during Japanese input cancels the composition only; the Hub's Esc still works with the windows open but not at the keyboard
+- [ ] Scratchpad: smart quotes and dashes stay off, undo works, the text survives a quit, ⌘+ / ⌘− size it
+- [ ] mdv: View › Read Markdown with mdv, then ⌘-click a `./x.md`, `~/x.md` or absolute .md path in a pane (bare `x.md` isn't a link in SwiftTerm): a short file stays until q or Esc; a long one pages in less and one q closes the window; images show; the option off opens .md as before; ⌘-clicking one from an open quick terminal swaps it for the reader, which has the keyboard
 - [ ] Review pass: Restart in your own pane (after `exit`) takes the keyboard without a click; a dead shell's card loses its count badge; a Hub card's branch follows a `git switch` in its thread
 - [ ] Card groups: Moon / Mountain in a card's menu (shelf and Hub) mark it; ⌘1–9 skip marked cards and ⌥⌘1–9 reach the moon ones; holding ⌘ or ⌥⌘ badges both ("1", "⌥1"), mountain cards none; ⌥⌘ with a number past the last moon card beeps and types nothing into an agent; ⌃⌘1–4 arrange the panes
 - [ ] Cards: the hover peek on full cards; mini cards glowing orange or ivory while Hachi wants them; on busy cards, cut-off text rolling now and then, out of step, and none with Reduce Motion
@@ -28,6 +33,9 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 
 ### Later
 - [ ] Hub: a running command's listening ports (libproc on the shell's children) with Open in Browser
+- [ ] mdv: Read… in a card's menu (a .md picker in the thread's folder). Not on drop: a file dropped on a pane must still paste its path for agents
+- [ ] mdv: a docs pill on a card listing the thread folder's PLAN.md, README and docs/handoffs/*
+- [ ] mdv (asks for its author): accept SwiftTerm's XTVERSION reply in `hasPlaceholders` (term.go) so images work without the flag; a watch mode that re-renders on change
 
 ### Parked
 Only when the user asks.
@@ -64,8 +72,10 @@ A calm command center for the terminals the user already runs all day. Claude Co
 - ⌘1–9 go to the first nine unmarked cards, ⌥⌘1–9 to the first nine moon cards; mountain cards have no keys. Hold ⌘ (or ⌥⌘) on its own for a moment and every card with a key shows it as a badge over its top-leading corner: "1" on unmarked cards, "⌥1" on moon cards; any key or leaving Shoji hides them. A number with no card beeps and never reaches the terminal.
 - **Stones** (under the lantern): the folders inside one you choose, home until you do (Choose Folder to List… in the same menu, remembered; hidden folders and app bundles left out). Picking one opens a new thread there, after your card.
 - ⌃Tab / ⌃⇧Tab: recent threads like ⌘Tab; a tap returns to the previous one, holding ⌃ shows the list, Esc cancels.
-- ⌘K or the bamboo: a quick terminal over the window, a little above centre, in the focused thread's folder. ⌘K, ⌘W, a click outside or `exit` closes it; a command still running then becomes a thread beside the focused card. When narrow, its hint takes a second line.
-- Menus: **Threads** (unmarked cards ⌘1–9, then moon cards ⌥⌘1–9 in their own section, ⌘J, ⌃Tab, Open in VS Code ⌥⇧⌘E / Zed ⇧⌘E, the container hooks to copy, the two options), **Panes** (focus, split, close, maximize, layouts), **View** (Hub ⇧⌘H, Interface Size, text sizes). No submenus; titles come from the `Shortcut` catalog, which also feeds the ⌘/ sheet.
+- ⌘K or the bamboo: a quick terminal in the focused thread's folder, in its own **floating window** above Shoji's (not other apps'), wide and a little above centre. Drag it by its header, resize it from its edges; it has no window buttons and opens fresh at the default place every time. It stays while you click and type in the panes beneath, so a command can be copied across. ⌘K brings it back to the keyboard, and from there closes it; ⌘W closes it while it has the keyboard; Esc closes it while nothing runs under its shell; so do `exit` and a click on the lit bamboo. A command still running when it closes becomes a thread beside the focused card. When narrow, its hint takes a second line.
+- ⇧⌘K: the **scratchpad**, one plain-text note (no smart quotes or dashes) in the same kind of window, narrower and higher. Esc, ⌘W from it or ⇧⌘K from it close it; its text is saved half a second after typing stops, on close and on quit, to `scratchpad.txt`.
+- View › **Read Markdown with mdv** (off; greyed out unless the login shell finds `mdv` at launch): ⌘-click a `.md` path in a terminal (SwiftTerm only links paths starting with `/`, `~/`, `./` or `../`; relative ones resolve from the thread's folder), and mdv reads it in the quick terminal's window, in place of an open quick terminal (one running something becomes a thread). A short file stays until q or Esc; a long one pages in less, and its q closes the window too. Off, or another kind of file, opens as before.
+- Menus: **Threads** (unmarked cards ⌘1–9, then moon cards ⌥⌘1–9 in their own section, ⌘J, ⌃Tab, Open in VS Code ⌥⇧⌘E / Zed ⇧⌘E, the container hooks to copy, the two options), **Panes** (focus, split, close, maximize, layouts), **View** (Hub ⇧⌘H, Interface Size, text sizes, Read Markdown with mdv). No submenus; titles come from the `Shortcut` catalog, which also feeds the ⌘/ sheet.
 - **Sizes:** ⌘+ / ⌘− / ⌘0 step the terminal text (50–200%); View › Interface Size scales the chrome (85–130%); ⌥⌘+ / ⌥⌘− / ⌥⌘0 keep one thread levels apart from the rest.
 - **Reaching you:** Hachi's corner and count, the Dock badge, and macOS notifications while Shoji's window is out of sight (another Space, minimized or covered). All count the same threads; Threads › Notify Me When Shoji Is Away turns notifications off.
 - ⌘Q asks only when something is busy (working, needs you, running a command, or the quick terminal running one), naming it.
@@ -90,7 +100,7 @@ A calm command center for the terminals the user already runs all day. Claude Co
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-Files live in `~/Library/Application Support/Shoji` (`Shoji-Debug` for Debug builds): `threads.json`, saved half a second after a change and on quit, and `hook.sock`. A `threads.json` Shoji can't read (corrupt or newer) is renamed `threads.unreadable-<time>.json` (a UUID when that name is taken), never overwritten.
+Files live in `~/Library/Application Support/Shoji` (`Shoji-Debug` for Debug builds): `threads.json`, saved half a second after a change and on quit, `scratchpad.txt` (likewise) and `hook.sock`. A `threads.json` Shoji can't read (corrupt or newer) is renamed `threads.unreadable-<time>.json` (a UUID when that name is taken), never overwritten.
 
 ### `threads.json`
 
@@ -138,7 +148,7 @@ Shell reports from the zsh integration: `cwd;<path>` each prompt, `cmd;<line>` b
 - **Focus requests must settle.** `SwiftTermBackend.focus()` reports `.focused` itself when the view already has focus; `TerminalHost` acts only when a request arrives, so a stale one can't pull typing back; clicks focus in `ShojiTerminalView.mouseDown`. A restarted terminal is a new view and the old one takes first responder with it, so `TerminalSessions.restart` asks again (`ThreadStore.refocus`).
 - **Terminals keep their size and their host.** Never size one to zero (TUIs redraw badly); `TerminalContainer` keeps the last real size. `PaneGrid` places one `PaneView` per thread by frame, at the same place in both forms, so layout changes don't re-host terminals.
 - **A translucent terminal stacks with whatever is behind it.** SwiftTerm paints its own background at `backgroundOpacity`, so `PaneView` fills only the margin around it (an even-odd `Margin`). Never set the terminal's background to 0 and let SwiftUI draw it: the IME overlay and whole-screen reverse video use that colour.
-- **The Hub hides the panes, it doesn't remove them.** `PaneGrid` stays at opacity 0 underneath so terminals keep their host and size, and `MainView` takes first responder from the terminal. `focusRequest` and `showsHub` clear each other: asking for a pane's focus leaves the Hub, closing a thread from it doesn't. Esc is a key equivalent there, off while ⌘K is open.
+- **The Hub hides the panes, it doesn't remove them.** `PaneGrid` stays at opacity 0 underneath so terminals keep their host and size, and `MainView` takes first responder from the terminal. `focusRequest` and `showsHub` clear each other: asking for a pane's focus leaves the Hub, closing a thread from it doesn't. Esc is a key equivalent there, off while a floating window has the keyboard.
 - **The Hub's lines come from the live screen:** `terminalContentSnapshot(region: .history(maximumScrollbackRows: -1))`, whatever the user scrolled to (`visibleRowsText` and `getLine(row:)` follow the scroll). Display only; `Excerpt` cuts at the first box-drawing rule in the last 12 non-blank rows (an agent's input box).
 - **The card peek is an overlay, not a popover:** a transient popover swallows the click that closes it, so the card would need two clicks. `ThreadCard` raises a `CardPeek` anchor preference and `MainView` draws it, not hit-testable.
 - **Hooks run without a controlling terminal** (Claude Code detaches them), so `/dev/tty` fails. `ContainerHooks` walks `/proc` up from `$PPID` to the first process whose stdout is a `/dev/pts/*` and writes there; with no `/proc` (the Mac) it does nothing. Payloads over 128 KB of base64 (a long reply, a big tool result) are skipped. Anything printed in a thread can fake its status this way, as with the zsh reports: status only, never typing.
@@ -146,6 +156,9 @@ Shell reports from the zsh integration: `cwd;<path>` each prompt, `cmd;<line>` b
 - **Inside a `GlassEffectContainer`, overlays added after `.glassEffect` draw under the glass.** Put borders and badges first.
 - **Hidden title bar:** content ignores the top safe area; the leading 78 pt stays clear for the window buttons; the window drags by its background.
 - **⌃Tab is a local key monitor** (`RecentSwitchKeys`), since the switcher needs ⌃'s release and the keys must not reach the terminal; it stands down while a sheet or alert is up. The card numbers (`CardNumberKeys`) watch the same events and consume only a ⌘ or ⌥⌘ number with no card (outside panels, sheets and alerts), so it can't reach the terminal; ⌘Tab's Tab never reaches the app, so the numbers can show under the app switcher until Shoji goes inactive.
+- **Floating windows** (`FloatingPanel`) are `NSPanel`s that can't become main, so Shoji's window stays main: menus act on it and `NSApp.mainWindow` is always it (the Hub clears its first responder through that). A panel's key state is kept (`Popup.isKey`, `Scratchpad.isKey`) because ⌘K, ⇧⌘K, ⌘W and the Hub's Esc depend on which window has the keyboard. NSPanel closes on Esc by itself; `cancelOperation` is a no-op and `sendEvent` hands unmodified keys to Shoji first, except while an input method composes. `SwiftTermBackend.focus()` makes its window key, so a go-to from a floating window takes the keyboard back to the panes.
+- **Esc closes the quick terminal only when its shell has no child processes** (`proc_listchildpids`), which covers fzf's ⌃R widget, vim and agents even without the zsh integration. A shell with a background job or a prompt daemon (gitstatusd) never closes on Esc.
+- **mdv only pages long files.** A short one prints and mdv exits at once, so a reader closes on exit only after a key reached it (the pager's q); otherwise it stays until q or Esc.
 - **⌘W is Close Thread, or Close Pane on an empty pane:** `ShojiCommands` replaces `.saveItem`, which also removes Close Window. `focusedPaneId` may be an empty pane; `focusedThreadId` is only ever a thread.
 - **`NSApp` is nil during `ShojiApp.init`.** `Notifier` waits for `didFinishLaunchingNotification`; tests never build it, so launch the Debug app after changing launch wiring.
 - **Debug notifications** ask once as "Shoji Debug" and post nothing while its window is in sight. `scripts/shoji-hook` with `SHOJI_THREAD_ID` and `SHOJI_SOCKET` raises needs-you without an agent.
@@ -198,6 +211,8 @@ Run by hand with Claude Code in Shoji after every SwiftTerm bump (AGENTS invaria
 - **⌘ numbers overhang a card's top-leading corner;** mini cards use the same badge, which can touch the previous card's count badge while ⌘ is held.
 - **Native notifications** over own popups: they follow Focus and screen sharing and keep a history.
 - **⌘K is a popup terminal**, not a command field: completion, aliases and interactive commands come free. ⌘/ shows shortcuts, as a sheet so Esc never reaches a terminal.
+- **The quick terminal, scratchpad and mdv reader are temporary windows:** children of Shoji's window (above it, not above other apps), never minimized, nothing about their frame remembered. Only the scratchpad's text is kept.
+- **mdv is the user's, never bundled:** Shoji runs it through the login shell (PATH like a thread's) and only offers it once found there.
 - **`schemaVersion` only for shapes another Shoji can't read;** optional additions stay on version 1 (AGENTS invariant 9).
 - **Self-signed is enough:** Shoji is for the user's own Mac, so no Developer ID or notarization.
 - **Releases follow the version:** bumping `MARKETING_VERSION` in a PR is the decision; merging publishes `vX.Y.Z` with its DMG.

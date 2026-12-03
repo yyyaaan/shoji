@@ -8,8 +8,11 @@ final class TerminalSessions {
     static let baseFontSize: CGFloat = 13
 
     private(set) var backends: [UUID: any TerminalBackend] = [:]
-    /// The ⌘K quick terminal while it's open.
+    /// The ⌘K quick terminal, or mdv reading a file, while it's open.
     private(set) var popup: Popup?
+    /// `mdv` is on the login shell's PATH (View › Read Markdown with mdv).
+    var markdownReaderFound = false
+    static let readsMarkdownKey = "readsMarkdownWithMdv"
     /// The global text level (⌘+ / ⌘−); threads offset from it.
     @ObservationIgnored var textZoom = 1.0 {
         didSet { applyTextSizes() }
@@ -74,6 +77,10 @@ final class TerminalSessions {
             guard let self, let backend, self.backends[id] === backend else { return }
             self.handle(event, from: id)
         }
+        backend.onOpenLink = { [weak self] link in
+            guard let self, let folder = self.store.thread(id)?.folder else { return false }
+            return self.readMarkdown(link, in: folder)
+        }
     }
 
     // MARK: Quick terminal (⌘K)
@@ -84,10 +91,100 @@ final class TerminalSessions {
         var thread: ShojiThread
         let backend: any TerminalBackend
         var running: String?
+        /// Its window has the keyboard; ⌘K and ⌘W act on it only then.
+        var isKey = false
+        var reader: Reader?
     }
 
+    /// mdv on one file. A short file prints and mdv exits; a long one waits in its pager.
+    struct Reader {
+        var file: String
+        /// A key reached mdv's pager, so its exit was `q`: the window goes with it.
+        var keyed = false
+        /// It exited untouched: the window stays on the printed file until q or Esc.
+        var finished = false
+    }
+
+    /// Opens it, brings it back to the keyboard, or closes it when it already has the keyboard.
     func togglePopup() {
-        if popup == nil { openPopup() } else { closePopup() }
+        guard let popup else { return openPopup() }
+        if popup.isKey { closePopup() } else { popup.backend.focus() }
+    }
+
+    func popupKeyChanged(_ isKey: Bool) {
+        popup?.isKey = isKey
+    }
+
+    /// Unmodified keys in its window. Esc closes it only while nothing runs under its shell (a command, a TUI, fzf),
+    /// else the key is theirs; a finished reader closes on q too.
+    func popupKey(_ key: String) -> Bool {
+        guard let popup else { return false }
+        if let reader = popup.reader {
+            if reader.finished, key == "q" || key == "\u{1b}" {
+                closePopup()
+                return true
+            }
+            self.popup?.reader?.keyed = true
+        }
+        guard key == "\u{1b}", popup.running == nil, !popup.backend.hasChildProcesses else { return false }
+        closePopup()
+        return true
+    }
+
+    /// ⌘-click on a Markdown file: mdv reads it in the popup's window when View › Read Markdown with mdv is on.
+    func readMarkdown(_ link: String, in folder: String) -> Bool {
+        guard markdownReaderFound, UserDefaults.standard.bool(forKey: Self.readsMarkdownKey),
+              let path = Self.markdownPath(for: link, in: folder)
+        else { return false }
+        openReader(path)
+        return true
+    }
+
+    /// The file a clicked link names, if it's Markdown that exists; SwiftTerm leaves relative paths to the app's own folder.
+    static func markdownPath(for link: String, in folder: String) -> String? {
+        var path = link
+        // Not `URL(string:)` alone: it reads "notes.md:12" as scheme "notes.md".
+        if link.hasPrefix("file:") {
+            guard let url = URL(string: link) else { return nil }
+            path = url.path(percentEncoded: false)
+        } else if link.contains("://") || link.hasPrefix("mailto:") {
+            return nil
+        }
+        path = (path as NSString).expandingTildeInPath
+        if !path.hasPrefix("/") {
+            path = ((folder as NSString).expandingTildeInPath as NSString).appendingPathComponent(path)
+        }
+        // "notes.md:12" from a compiler or grep.
+        if !FileManager.default.fileExists(atPath: path), let location = path.range(of: #":[0-9]+(:[0-9]+)?$"#, options: .regularExpression) {
+            path.removeSubrange(location)
+        }
+        guard ["md", "markdown"].contains((path as NSString).pathExtension.lowercased()),
+              FileManager.default.fileExists(atPath: path)
+        else { return nil }
+        return (path as NSString).standardizingPath
+    }
+
+    /// Takes the popup's place; a quick terminal running something becomes a thread first, as on close.
+    func openReader(_ path: String) {
+        // No pane refocus in between: it would race the reader's window for the keyboard.
+        closePopup(refocus: false)
+        let thread = ShojiThread(folder: (path as NSString).deletingLastPathComponent)
+        let backend = makeBackend()
+        backend.onEvent = { [weak self, weak backend] event in
+            guard let self, let backend, self.popup?.backend === backend else { return }
+            self.handlePopup(event)
+        }
+        backend.setFontSize(fontSize(steps: nil))
+        popup = Popup(thread: thread, backend: backend, reader: Reader(file: (path as NSString).lastPathComponent))
+        backend.start(thread.launch(running: "mdv -images always -- \(path.shellQuoted)", in: context))
+    }
+
+    /// Asks the login shell once, in the background, so the menu knows whether mdv is there.
+    func lookForMarkdownReader() {
+        let context = context
+        Task {
+            markdownReaderFound = await Task.detached { context.finds("mdv") }.value
+        }
     }
 
     func openPopup() {
@@ -98,13 +195,17 @@ final class TerminalSessions {
             guard let self, let backend, self.popup?.backend === backend else { return }
             self.handlePopup(event)
         }
+        backend.onOpenLink = { [weak self] link in
+            guard let self, let folder = self.popup?.thread.folder else { return false }
+            return self.readMarkdown(link, in: folder)
+        }
         backend.setFontSize(fontSize(steps: nil))
         popup = Popup(thread: thread, backend: backend)
         backend.start(thread.launch(in: context))
     }
 
     /// An idle shell ends; one running a command becomes a thread, so closing never stops anything.
-    func closePopup() {
+    func closePopup(refocus: Bool = true) {
         guard let popup else { return }
         self.popup = nil
         if let running = popup.running {
@@ -114,7 +215,7 @@ final class TerminalSessions {
         } else {
             popup.backend.terminate()
         }
-        store.refocus()
+        if refocus { store.refocus() }
     }
 
     private func handlePopup(_ event: TerminalEvent) {
@@ -124,7 +225,11 @@ final class TerminalSessions {
         case .directory(let path): popup?.thread.folder = (path as NSString).abbreviatingWithTildeInPath
         case .exited:
             popup?.running = nil
-            closePopup()
+            if let reader = popup?.reader, !reader.keyed {
+                popup?.reader?.finished = true
+            } else {
+                closePopup()
+            }
         case .focused, .input, .bell, .title, .hook: break
         }
     }

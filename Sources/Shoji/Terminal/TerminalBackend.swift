@@ -52,10 +52,15 @@ extension TerminalEvent {
 protocol TerminalBackend: AnyObject {
     var view: NSView { get }
     var onEvent: ((TerminalEvent) -> Void)? { get set }
+    /// A clicked link or path; true when Shoji handled it, else it opens as usual.
+    var onOpenLink: ((String) -> Bool)? { get set }
     func start(_ launch: TerminalLaunch)
     /// Asks the process to quit (SIGTERM); `exited` follows once it has.
     func terminate()
+    /// Brings its window to the keyboard and focuses it there.
     func focus()
+    /// Anything runs under the shell, foreground or background.
+    var hasChildProcesses: Bool { get }
     func setFontSize(_ size: CGFloat)
     /// The default background only; text and cells with their own background stay opaque.
     func setBackgroundOpacity(_ opacity: Double)

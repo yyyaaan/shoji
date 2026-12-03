@@ -13,8 +13,8 @@ enum CardNumberKeys {
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
             let keys: NumberKeys? = flags == .command ? .command : flags == [.command, .option] ? .optionCommand : nil
             let isFlags = event.type == .flagsChanged
-            // Panels, sheets and alerts (Choose Folder, Rename) keep their own ⌘ digits.
-            let inMainWindow = event.window?.sheetParent == nil && !(event.window is NSPanel) && NSApp.modalWindow == nil
+            // Panels, sheets and alerts (Choose Folder, Rename) keep their own ⌘ digits; the quick terminal is a terminal like the panes.
+            let inMainWindow = event.window?.sheetParent == nil && (!(event.window is NSPanel) || event.window is FloatingPanel) && NSApp.modalWindow == nil
             let number = isFlags ? nil : event.charactersIgnoringModifiers.flatMap { Int($0) }
             let swallow = MainActor.assumeIsolated {
                 hide(store)

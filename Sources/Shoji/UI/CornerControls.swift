@@ -43,7 +43,8 @@ struct QuickTerminalButton: View {
     @Environment(\.zoom) private var zoom
 
     var body: some View {
-        Button { sessions?.togglePopup() } label: {
+        // Lit while open, and a click closes it: clicking here has already taken the keyboard from its window.
+        Button { sessions?.popup == nil ? sessions?.openPopup() : sessions?.closePopup() } label: {
             Image(.zenBamboo)
                 .resizable()
                 .scaledToFit()
