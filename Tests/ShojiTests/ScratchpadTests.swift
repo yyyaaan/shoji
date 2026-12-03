@@ -7,7 +7,7 @@ struct ScratchpadTests {
     @Test func keepsItsTextAndClosesOnlyFromItsWindow() async throws {
         let file = FileManager.default.temporaryDirectory.appending(path: "scratchpad-\(UUID()).txt")
         defer { try? FileManager.default.removeItem(at: file) }
-        let scratchpad = Scratchpad(fileURL: file)
+        let scratchpad = Scratchpad(fileURL: file, saveDelay: .milliseconds(20))
         #expect(scratchpad.text.isEmpty)
 
         // ⇧⌘K opens it; away from its window it asks for the keyboard back, and closes only from there.
@@ -22,7 +22,7 @@ struct ScratchpadTests {
         // Saved a moment after typing stops, and read back next launch.
         scratchpad.text = "git log --oneline -5"
         #expect(Scratchpad(fileURL: file).text.isEmpty)
-        try await Task.sleep(for: .milliseconds(1500))
+        try await Task.sleep(for: .milliseconds(200))
         #expect(Scratchpad(fileURL: file).text == "git log --oneline -5")
 
         // Closing saves at once.

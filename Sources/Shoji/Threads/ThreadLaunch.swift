@@ -28,7 +28,8 @@ struct LaunchContext: Sendable {
         )
     }
 
-    /// The login shell finds `name` on its PATH, which has `.zshrc`'s additions the app's own lacks. Blocks; keep it off the main actor.
+    /// The login shell finds `name` on its PATH, which has `.zshrc`'s additions the app's own lacks. Blocks up to 5 s
+    /// (an rc file waiting on a terminal counts as not found); keep it off the main actor.
     func finds(_ name: String) -> Bool {
         let process = Process()
         process.executableURL = URL(filePath: shell)
@@ -38,7 +39,12 @@ struct LaunchContext: Sendable {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         guard (try? process.run()) != nil else { return false }
-        process.waitUntilExit()
+        let deadline = Date.now.addingTimeInterval(5)
+        while process.isRunning, Date.now < deadline { usleep(50_000) }
+        guard !process.isRunning else {
+            process.terminate()
+            return false
+        }
         return process.terminationStatus == 0
     }
 

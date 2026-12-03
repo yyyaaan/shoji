@@ -4,8 +4,8 @@ import SwiftUI
 /// A temporary window above Shoji's own (a child window): moved by its header, resizable, never minimized,
 /// and left open while the panes beneath take clicks and typing.
 final class FloatingPanel: NSPanel {
-    /// Unmodified key-downs, as `charactersIgnoringModifiers`, before the content sees them; true takes the key.
-    var onKey: (String) -> Bool = { _ in false }
+    /// Every key-down, as `charactersIgnoringModifiers` and whether it was unmodified, before the content sees it; true takes the key.
+    var onKey: (_ key: String, _ plain: Bool) -> Bool = { _, _ in false }
     var onKeyChange: (Bool) -> Void = { _ in }
 
     init(content: NSView, frame: CGRect) {
@@ -35,12 +35,32 @@ final class FloatingPanel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         // While an input method composes, its keys (Esc cancels) are its own.
-        if event.type == .keyDown, event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock).isEmpty,
-           (firstResponder as? NSTextInputClient)?.hasMarkedText() != true,
-           let key = event.charactersIgnoringModifiers, onKey(key) {
+        if event.type == .keyDown, (firstResponder as? NSTextInputClient)?.hasMarkedText() != true,
+           let key = event.charactersIgnoringModifiers,
+           onKey(key, event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock).isEmpty) {
+            Self.swallowRepeats(of: event.keyCode)
             return
         }
         super.sendEvent(event)
+    }
+
+    private static var repeatMonitor: Any?
+
+    /// A key that closed the window keeps repeating while held; the repeats would reach whatever has the keyboard next
+    /// (Esc interrupting Claude Code in a pane), so they're dropped until the key comes up.
+    private static func swallowRepeats(of keyCode: UInt16) {
+        repeatMonitor.map(NSEvent.removeMonitor)
+        repeatMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in
+            guard event.keyCode == keyCode else { return event }
+            if event.type == .keyUp {
+                MainActor.assumeIsolated {
+                    repeatMonitor.map(NSEvent.removeMonitor)
+                    repeatMonitor = nil
+                }
+                return event
+            }
+            return event.isARepeat ? nil : event
+        }
     }
 
     override func becomeKey() {
@@ -59,7 +79,7 @@ final class FloatingPanel: NSPanel {
 struct FloatingPanelHost: NSViewRepresentable {
     let content: AnyView
     let place: (CGRect) -> CGRect
-    var onKey: (String) -> Bool = { _ in false }
+    var onKey: (_ key: String, _ plain: Bool) -> Bool = { _, _ in false }
     var onKeyChange: (Bool) -> Void = { _ in }
     /// A change brings the window back to the keyboard.
     var focusRequest = 0
@@ -80,7 +100,7 @@ struct FloatingPanelHost: NSViewRepresentable {
         private let hosting: NSHostingView<AnyView>
         private var place: (CGRect) -> CGRect
         private var panel: FloatingPanel?
-        private var onKey: (String) -> Bool
+        private var onKey: (String, Bool) -> Bool
         private var onKeyChange: (Bool) -> Void
         private var focusRequest: Int
 
@@ -97,6 +117,9 @@ struct FloatingPanelHost: NSViewRepresentable {
 
         required init?(coder: NSCoder) { nil }
 
+        // Only a placeholder behind MainView; clicks and window drags go past it.
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
         func update(_ host: FloatingPanelHost) {
             hosting.rootView = host.content
             onKey = host.onKey
@@ -111,7 +134,7 @@ struct FloatingPanelHost: NSViewRepresentable {
             super.viewDidMoveToWindow()
             guard panel == nil, let parent = window else { return }
             let panel = FloatingPanel(content: hosting, frame: place(parent.frame))
-            panel.onKey = { [weak self] in self?.onKey($0) ?? false }
+            panel.onKey = { [weak self] in self?.onKey($0, $1) ?? false }
             // Later, never inside the SwiftUI update that opened it.
             panel.onKeyChange = { [weak self] isKey in Task { @MainActor in self?.onKeyChange(isKey) } }
             parent.addChildWindow(panel, ordered: .above)

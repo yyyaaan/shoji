@@ -13,11 +13,17 @@ final class Scratchpad {
     /// Bumped to bring its window back to the keyboard.
     private(set) var focusRequest = 0
     @ObservationIgnored private let fileURL: URL?
+    @ObservationIgnored private let saveDelay: Duration
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
+    /// What the file holds, so an unread or unchanged note is never written over.
+    @ObservationIgnored private var savedText: String
 
-    init(fileURL: URL?) {
+    init(fileURL: URL?, saveDelay: Duration = .milliseconds(500)) {
         self.fileURL = fileURL
-        text = fileURL.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+        self.saveDelay = saveDelay
+        let saved = fileURL.flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
+        text = saved
+        savedText = saved
     }
 
     func toggle() {
@@ -33,14 +39,14 @@ final class Scratchpad {
     func saveNow() {
         pendingSave?.cancel()
         pendingSave = nil
-        guard let fileURL else { return }
-        try? text.write(to: fileURL, atomically: true, encoding: .utf8)
+        guard let fileURL, text != savedText, (try? text.write(to: fileURL, atomically: true, encoding: .utf8)) != nil else { return }
+        savedText = text
     }
 
     private func scheduleSave() {
         pendingSave?.cancel()
         pendingSave = Task {
-            guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+            guard (try? await Task.sleep(for: saveDelay)) != nil else { return }
             saveNow()
         }
     }

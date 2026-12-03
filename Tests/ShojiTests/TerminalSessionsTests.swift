@@ -108,17 +108,23 @@ struct TerminalSessionsTests {
         sessions.togglePopup()
         #expect(idle.terminated && sessions.popup == nil && store.threads.count == 1)
 
+        // A shell ending on its own while another window has the keyboard leaves the keyboard there.
+        store.focus(task.id)
+        sessions.togglePopup()
+        terminals.made.last?.onEvent?(.exited(code: 0))
+        #expect(sessions.popup == nil && store.focusRequest == nil)
+
         // Esc closes it only while nothing runs under its shell.
         sessions.togglePopup()
         let escaped = try #require(terminals.made.last)
         escaped.hasChildProcesses = true
-        #expect(!sessions.popupKey("\u{1b}") && sessions.popup != nil)
+        #expect(!sessions.popupKey("\u{1b}", plain: true) && sessions.popup != nil)
         escaped.hasChildProcesses = false
         escaped.onEvent?(.commandStarted("vim"))
-        #expect(!sessions.popupKey("\u{1b}") && sessions.popup != nil)
+        #expect(!sessions.popupKey("\u{1b}", plain: true) && sessions.popup != nil)
         escaped.onEvent?(.commandFinished(0))
-        #expect(!sessions.popupKey("q") && sessions.popup != nil)
-        #expect(sessions.popupKey("\u{1b}") && sessions.popup == nil && escaped.terminated)
+        #expect(!sessions.popupKey("q", plain: true) && sessions.popup != nil)
+        #expect(sessions.popupKey("\u{1b}", plain: true) && sessions.popup == nil && escaped.terminated)
 
         // Still running something: the same shell becomes a card after yours, without a pane.
         sessions.togglePopup()
@@ -148,14 +154,15 @@ struct TerminalSessionsTests {
         #expect(short.launches.first?.directory == "/tmp" && short.launches.first?.environment["SHOJI_ZSH"] == nil)
         short.onEvent?(.exited(code: 0))
         #expect(sessions.popup?.reader?.finished == true)
-        #expect(!sessions.popupKey("j") && sessions.popup != nil)
-        #expect(sessions.popupKey("q") && sessions.popup == nil)
+        #expect(!sessions.popupKey("j", plain: true) && sessions.popup != nil)
+        #expect(sessions.popupKey("q", plain: true) && sessions.popup == nil)
 
         // A long one waits in the pager: its q reaches mdv, and the window goes when mdv does.
         sessions.openReader("/tmp/notes.md")
         let long = try #require(terminals.made.last)
         long.hasChildProcesses = true
-        #expect(!sessions.popupKey(" ") && !sessions.popupKey("\u{1b}") && !sessions.popupKey("q"))
+        #expect(!sessions.popupKey("\u{f701}", plain: false))
+        #expect(!sessions.popupKey("\u{1b}", plain: true) && !sessions.popupKey("Q", plain: false))
         long.onEvent?(.exited(code: 0))
         #expect(sessions.popup == nil)
     }

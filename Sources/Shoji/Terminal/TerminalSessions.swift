@@ -115,18 +115,18 @@ final class TerminalSessions {
         popup?.isKey = isKey
     }
 
-    /// Unmodified keys in its window. Esc closes it only while nothing runs under its shell (a command, a TUI, fzf),
-    /// else the key is theirs; a finished reader closes on q too.
-    func popupKey(_ key: String) -> Bool {
+    /// Keys in its window, `plain` when unmodified. Esc closes it only while nothing runs under its shell (a command,
+    /// a TUI, fzf), else the key is theirs; a finished reader closes on q too. Any key reaching a live reader marks it keyed.
+    func popupKey(_ key: String, plain: Bool) -> Bool {
         guard let popup else { return false }
         if let reader = popup.reader {
-            if reader.finished, key == "q" || key == "\u{1b}" {
+            if reader.finished, plain, key == "q" || key == "\u{1b}" {
                 closePopup()
                 return true
             }
-            self.popup?.reader?.keyed = true
+            if !reader.finished { self.popup?.reader?.keyed = true }
         }
-        guard key == "\u{1b}", popup.running == nil, !popup.backend.hasChildProcesses else { return false }
+        guard plain, key == "\u{1b}", popup.running == nil, !popup.backend.hasChildProcesses else { return false }
         closePopup()
         return true
     }
@@ -215,7 +215,8 @@ final class TerminalSessions {
         } else {
             popup.backend.terminate()
         }
-        if refocus { store.refocus() }
+        // Only when it had the keyboard: a shell ending on its own mustn't pull typing out of the scratchpad or a pane.
+        if refocus, popup.isKey { store.refocus() }
     }
 
     private func handlePopup(_ event: TerminalEvent) {

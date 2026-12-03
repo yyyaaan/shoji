@@ -82,7 +82,7 @@ struct MainView: View {
                 FloatingPanelHost(
                     content: AnyView(QuickTerminal(popup: popup).environment(\.zoom, zoom)),
                     place: { QuickTerminal.place(in: $0, zoom: zoom) },
-                    onKey: sessions.popupKey,
+                    onKey: { sessions.popupKey($0, plain: $1) },
                     onKeyChange: sessions.popupKeyChanged
                 )
                 // A fresh window for each opening.
@@ -94,8 +94,8 @@ struct MainView: View {
                 FloatingPanelHost(
                     content: AnyView(ScratchpadView(scratchpad: scratchpad).environment(\.zoom, zoom)),
                     place: { Scratchpad.place(in: $0, zoom: zoom) },
-                    onKey: { key in
-                        guard key == "\u{1b}" else { return false }
+                    onKey: { key, plain in
+                        guard plain, key == "\u{1b}" else { return false }
                         scratchpad.close()
                         return true
                     },
