@@ -5,8 +5,8 @@ The current state of Shoji: what's next, what to watch out for, and why things a
 ## Status
 
 - **Released:** v0.10.1: a review pass (four small fixes, shared UI types in their own files, sturdier tests).
-- **In progress (`popup-window`):** the quick terminal in its own floating window, Esc to close it at the prompt, the ⇧⌘K scratchpad, and View › Read Markdown with mdv.
-- **Next up:** the user's check of the floating windows under Now, a version bump, then merge.
+- **In progress (`popup-window`, v0.11.0):** the quick terminal in its own floating window, Esc to close it at the prompt, the ⇧⌘K scratchpad, and View › Read Markdown with mdv; reviewed, review settled.
+- **Next up:** merge (publishes v0.11.0), then the user's checks of the floating windows under Now.
 - **Blockers:** none.
 
 ## Tasks
@@ -29,6 +29,7 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 - [ ] The terminal checklist below, at the next SwiftTerm bump
 
 ### Next
+- [ ] A held ⌘W closes a floating window, then on repeat the focused thread (an idle one without asking): ignore ⌘W repeats once it has closed something
 - [ ] Codex started through an alias or an env prefix is taken for Claude (the socket hooks don't name their agent), so a relaunch runs `claude --resume` on its session: have the zsh functions export the agent and `shoji-hook` send it
 
 ### Later
