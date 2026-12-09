@@ -1,12 +1,12 @@
 # PLAN.md — Shoji
 
-The current state of Shoji: what's next, what to watch out for, and why things are the way they are. Not a history; git and the GitHub releases keep that.
+The current state of Shoji: what's next, how it works and what to watch out for. History stays in git and the GitHub releases.
 
 ## Status
 
 - **Released:** v0.11.0: the floating windows (quick terminal, scratchpad, mdv reader); the user's checks are under Now.
-- **In progress (`dogbar-helper`, published, v0.12.0):** dogbar joins Shoji as Dogbar, the menu bar dog in its own process inside Shoji.app: started at login by the LaunchAgent `package.sh --install` writes and by a Release Shoji, Quit in its panel quitting Shoji too, tokens from the keychain only. Step 2 on the same branch: Dogbar Settings (⌘, in Shoji or the panel) with connections, parts on or off and the setup, and "not connected" notes in place of errors. Steps 3 and 4: one `memo.md` for the scratchpad and the dog's Memo, and the user's shortcut lists (`keys.txt`) plus the dog's keys in both the dog's Keys module and Shoji's ⌘/ sheet. Checked in an isolated Debug pair: one dog only (started directly or through `open`, either order), quit-all both ways (cancel keeps both and doesn't arm a later ⌘Q), Settings saving and reopening from Shoji's menu, the panel's empty states. Since then the user installed it. Not yet seen: a part switched off, the connected panel, the dog's Keys module since its lists moved, the scratchpad taking a dog edit in its open window (the folder watch is tested with a real atomic save; the ⌘/ sheet was checked as an offscreen render; Release builds and signs). Dogbar's own code has no tests; the shared memo and keys code has.
-- **Next up:** the user's Dogbar checks under Now, then review and merge (all four steps of the merge are on the branch).
+- **In progress (`dogbar-helper`, v0.12.0):** Dogbar, the menu bar dog, joins Shoji as its own process in Shoji.app, with Dogbar Settings (⌘,), one memo with the scratchpad, and shortcut lists in ⌘/. Ready for review.
+- **Next up:** the user's checks under Now, then merge.
 - **Blockers:** none.
 
 ## Tasks
@@ -14,19 +14,19 @@ The current state of Shoji: what's next, what to watch out for, and why things a
 Priorities follow the user's wishes. Keep items one line, small enough for one PR.
 
 ### Now (the user's checks)
-- [ ] One memo after the next install: the first launch joins the old scratchpad and dogbar memo into `memo.md`; an edit in the dog's Memo shows in an open ⇧⌘K window, and one in ⇧⌘K shows the next time the dog opens
+- [ ] One memo after the install: the first launch joins the old scratchpad and dogbar memo into `memo.md`; an edit in the dog's Memo shows in an open ⇧⌘K window, and one in ⇧⌘K shows the next time the dog opens
 - [ ] ⌘/ shows your lists and the dog's keys on the right; "Edit your lists" (or Dogbar Settings › Your shortcuts) opens `keys.txt`, and an edit shows in the sheet's next opening and the dog's K
 - [ ] Dogbar Settings with your real keychain: GitHub and Linear read Connected; switching a part off hides it from the panel and its keys (M, W); Choose… fills a folder; ⌘V pastes in its fields; typing there with the panel still open stays text; the full panel (PRs, Linear, worktrees, branches) looks as it did in dogbar
-- [ ] Dogbar after `defaults write dev.dogbar …` (docs/dogbar.md › Configuration) and `scripts/package.sh --install`: one dog, its old choices (editor, browser, countdown) kept; back after a logout; Shoji's ⌘Q leaves it; its … › Quit quits Shoji (asking when busy) and then itself, and keeps both when that's cancelled, after which Shoji's ⌘Q still leaves the dog; calendar asks once and the countdown shows after that answer
+- [ ] Dogbar after `scripts/package.sh --install`: one dog, its old choices (editor, browser, countdown) kept; back after a logout; Shoji's ⌘Q leaves it; its … › Quit quits Shoji (asking when busy) and then itself, and keeps both when that's cancelled, after which Shoji's ⌘Q still leaves the dog; calendar asks once and the countdown shows after that answer
 - [ ] Floating windows in Split View (compact, a full-screen tile): ⌘K and ⇧⌘K open inside the tile, can be dragged and resized there, and close cleanly
-- [ ] Floating windows (only window frames and focus were checked, through a probe; nothing pressed or seen): ⌘K and ⇧⌘K windows look right (glass header, solid body, rounded corners, shadow), drag by the header, resize from the edges, have no window buttons, and open fresh at the default place each time; clicking a pane leaves them open and typing goes to the pane; ⌘K / ⇧⌘K bring them back, then close them; ⌘W closes the one at the keyboard, else the thread; in Split View (compact) they fit
+- [ ] Floating windows: ⌘K and ⇧⌘K windows look right (glass header, solid body, rounded corners, shadow), drag by the header, resize from the edges, have no window buttons, and open fresh at the default place each time; clicking a pane leaves them open and typing goes to the pane; ⌘K / ⇧⌘K bring them back, then close them; ⌘W closes the one at the keyboard, else the thread; in Split View (compact) they fit
 - [ ] Esc closes the quick terminal at an idle prompt, but reaches vim, fzf's ⌃R, less and Claude Code while they run; Esc during Japanese input cancels the composition only; the Hub's Esc still works with the windows open but not at the keyboard
 - [ ] Scratchpad: smart quotes and dashes stay off, undo works, the text survives a quit, ⌘+ / ⌘− size it
 - [ ] mdv: View › Read Markdown with mdv, then ⌘-click a `./x.md`, `~/x.md` or absolute .md path in a pane (bare `x.md` isn't a link in SwiftTerm): a short file stays until q or Esc; a long one pages in your pager (`$MDV_PAGER`, `$PAGER`, else less) and quitting it closes the window; images show; the option off opens .md as before; ⌘-clicking one from an open quick terminal swaps it for the reader, which has the keyboard
-- [ ] Review pass: Restart in your own pane (after `exit`) takes the keyboard without a click; a dead shell's card loses its count badge; a Hub card's branch follows a `git switch` in its thread
+- [ ] Restart in your own pane (after `exit`) takes the keyboard without a click; a dead shell's card loses its count badge; a Hub card's branch follows a `git switch` in its thread
 - [ ] Card groups: Moon / Mountain in a card's menu (shelf and Hub) mark it; ⌘1–9 skip marked cards and ⌥⌘1–9 reach the moon ones; holding ⌘ or ⌥⌘ badges both ("1", "⌥1"), mountain cards none; ⌥⌘ with a number past the last moon card beeps and types nothing into an agent; ⌃⌘1–4 arrange the panes
 - [ ] Cards: the hover peek on full cards; mini cards glowing orange or ivory while Hachi wants them; on busy cards, cut-off text rolling now and then, out of step, and none with Reduce Motion
-- [ ] Empty pane (v0.8.1) in real use: compact rows, maximized, after ⌘K closes and after a relaunch
+- [ ] Empty pane in real use: compact rows, maximized, after ⌘K closes and after a relaunch
 - [ ] Hub cards on real threads: the last lines skip Claude Code's and Codex's input box, footer and spinner, and the reply shows (else tune `Excerpt`)
 - [ ] Accessibility sweep: Interface Size 85–130% at widths near 740 and 1360, compact and ⌘K at 480 pt; VoiceOver, Full Keyboard Access, Increase Contrast, Reduce Transparency, Reduce Motion
 - [ ] Not yet seen: a screenshot dragged from Finder onto Claude Code, Codex resuming after quit and reopen, ⌘Q's busy list
@@ -50,13 +50,24 @@ Only when the user asks.
 
 ## Product
 
-A calm command center for the terminals the user already runs all day. Claude Code and Codex stay plain CLIs on their subscriptions; Shoji organizes them, shows what each needs, and gets the user there in one step. Not an editor, diff viewer, file browser or agent client.
+A calm command center for the terminals the user already runs all day. Claude Code and Codex stay plain CLIs on their subscriptions; Shoji organizes them, shows what each needs, and gets the user there in one step. Not an editor, diff viewer, file browser or agent client. Dogbar, the menu bar dog, is described in `docs/dogbar.md`.
+
+### Rules
+- **Threads are shells:** the card reflects whatever runs; bars and marks have no fixed meaning.
+- **Other panes never change behind your back:** a click fills an empty pane or replaces yours; splits, drops and the pane dropdown give exact control.
+- **You stop processes yourself:** ⌃C, or Close Thread (which asks); Restart only for a shell that has ended.
+- **Quiet chrome:** glass on surfaces, never on small controls; pane controls on hover; the lantern, stones and bamboo are the only custom glyphs, the bonsai only where no status is.
+- **Options are one-click menu items;** the one settings window is Dogbar's (⌘,).
+- **Git branch from `.git/HEAD`,** never a `git` process in Shoji.
+- **Nothing of the user's in code or docs** (accounts, orgs, workspaces, folders): the repo is public; Dogbar's setup is settings with no defaults.
+- **Self-signed, not notarized;** merging a `MARKETING_VERSION` bump publishes `vX.Y.Z` with its DMG.
+- **Names:** Hachi no Shoji (ハチの障子), Shoji for short; `fi.yan.shoji`, Debug `fi.yan.shoji.debug` (Shoji Debug); the dog `dev.dogbar`, Debug `dev.dogbar.debug`.
 
 ### The window
 - **One window, two forms, by width** (the Split View divider sets it): full above 720 pt, compact below 680, unchanged in between so a drag doesn't flicker; the window goes down to 480 pt (about 60 columns). Each form has its own panes.
 - **Full form:** no title bar; the shelf shares the top row with the window buttons, Hachi's corner below them (empty until something needs you; a click opens it), and a column at the top right: the lantern (Hub), the stones (a new thread in a folder) and the bamboo (⌘K). Panes fill the rest.
 - **Compact form** (made for Split View beside a full-screen editor or browser): no shelf; a slim strip with Hachi beside the window buttons; one column of one or two rows. Each time the window narrows it starts from the full layout's right edge: the bottom two panes of its right-hand column, else its last two panes (not saved). ⇧⌘D adds a second row; ⌘D and ⌃⌘2–4 are off.
-- **Room light:** panes are `Palette.paneOpacity` (80%) opaque with no blur, so the backdrop tints them, cool on the left and warm on the right; text, caret, selections and coloured cells stay opaque. The quick terminal stays solid, and Reduce Transparency makes every pane solid.
+- **Room light:** panes are `Palette.paneOpacity` (80%) opaque, never blurred, so the backdrop tints them, cool on the left and warm on the right; text, caret, selections and coloured cells stay opaque. The quick terminal stays solid, and Reduce Transparency makes every pane solid.
 
 ### Shelf and cards
 - Glass cards in the user's order, split into groups by plain bars (no titles, no fixed meaning); scrolls sideways when full. Drag a card onto another to place it before or after (by half); the card menu also has Move Left / Right and Add / Remove Bar Before.
@@ -89,7 +100,7 @@ A calm command center for the terminals the user already runs all day. Claude Co
 - ⇧⌘H or the lantern at the top right (brighter while the Hub shows), full form only (narrowing the window leaves it). It covers the panes, which stay hosted underneath with no terminal holding the keyboard; Esc, a card click or any go-to returns to Threads. ⌘W is off there, since the focused thread is out of sight.
 - Top row: Hachi, the thread count, and pills for needs you (a click is ⌘J), finished unseen, working, running and failed; when they don't fit, the pills wrap onto rows below and the corner column stays put. With no pill to show, a bonsai and "All quiet".
 - Small cards (from 320 pt), all one height, in shelf order: groups run left to right like the shelf, each a column read top to bottom, with a full-height bar between groups. Spare columns go to the tallest group, as many as it takes to lose a row; with more groups than fit, the Hub also scrolls sideways. Each card: status, name and status pill (none while idle); tag, folder and git branch, elapsed time; one line from hooks or the shell (the question, the agent's last tool, the command, the failure; none while idle, where the screen gets its room); the last 2 lines of its screen (4 when idle), skipping an agent's input box, footer and the two lines above the box; a last row with Open Maximized, Restart once the shell has ended and Hachi when it wants you, then Finder, VS Code and Zed at the end. A click on the card opens the thread; right-click is the card menu.
-- Visual reference: `docs/design/hub.html`.
+- Screen lines refresh once a second, only while the Hub shows and for cards in view. Visual reference: `docs/design/hub.html`.
 
 ## Architecture
 
@@ -195,41 +206,3 @@ Run by hand with Claude Code in Shoji after every SwiftTerm bump (AGENTS invaria
 ## Open questions
 
 - **Performance:** how many live terminal views before it matters? Keep only SwiftTerm's headless `Terminal` for hidden threads?
-
-## Decisions
-
-- **Threads are shells.** No fixed command or kind: the card reflects what runs in the user's login shell. Bars group cards by place; marks (moon, mountain) are the user's own groups for the number keys, with no fixed meaning either.
-- **Moon cards get ⌥⌘1–9, pane layouts ⌃⌘1–4** (the user's choice): ⌥ sits next to ⌘, and ⌃1–9 alone would flash badges on every held ⌃ and clash with Mission Control's Switch to Desktop when that's on.
-- **Containers report through the terminal, not the network** (the user's choice of three): no port, token or mount, and the event can only reach the thread whose terminal the agent draws in. The cost: large payloads are skipped, and output can fake a status.
-- **SwiftTerm** over libghostty: a Swift package, Metal, Kitty protocols, MIT. Its gaps are ours (themes, Claude Code setup rules); libghostty stays the fallback behind `TerminalBackend`.
-- **Status through each CLI's own hooks,** injected per launch (`--settings`, `-c hooks={…}`), never the user's config or Codex's `notify`.
-- **Other panes never change behind your back.** A click only ever fills an empty pane or replaces yours; splits, drops and the pane dropdown give exact control.
-- **A closed thread leaves its pane empty** (the user's wish): ⌘W twice closes both, so a slip never reshapes the layout. An empty pane takes a card anywhere, never as a split, since there's nothing to split beside.
-- **An unseen finish wants you** like a question does; ivory, not orange, so the two stay apart.
-- **One window, two forms, by width,** because Split View sets the width; the green button stays macOS's.
-- **Room light:** 80% opaque, never blurred; more would cost contrast and show colours that mean status.
-- **The Hub follows the shelf** (order and groups), so cards stay put and their numbers read the same; needs-you cards stand out anyway.
-- **Reopening relaunches, it doesn't revive:** a hidden live process would be one you can't see. Session only, so nothing closed lingers in `threads.json`.
-- **The compact form starts from the right edge each time, unsaved** (the user's choice): the full layout is the one that lasts.
-- **You stop processes yourself:** no Stop or command Restart buttons; ⌃C in the terminal and Close Thread (which asks) are the ways. Restart is only for a shell that has ended.
-- **Git branch from `.git/HEAD`** (worktrees too), never a `git` process.
-- **Hub screen lines once a second,** only while the Hub shows and for cards in view (about 1 ms a snapshot).
-- **Options are one-click menu items** in Shoji; Dogbar's setup (accounts, folders, parts) has a Settings window in Dogbar, since it's more than switches and the repo is public (the user's call). Shoji's ⌘, opens it: the only settings Shoji has are the dog's.
-- **Not connected isn't an error:** a missing token or calendar access leaves the part empty but for one note that opens Settings; the `!` dog is only for a failed fetch.
-- **Dogbar is its own process in Shoji.app** (the user's choice over one process): it outlives Shoji's ⌘Q, and its Quit quits both, Shoji first so its busy check can still say no. Only Dogbar reads web APIs and the calendar; its PR list, clone branches and their `git rev-list` counts are Dogbar's, not Shoji's, and its collar is colour-only (all accepted by the user).
-- **Dogbar's tokens come only from the keychain** (service `dogbar`, accounts `github` and `linear`; the user's choice): no env vars, no `gh`, no sign-in flow.
-- **Dogbar keeps its `dev.dogbar` identity** so its defaults carry over; Debug is `dev.dogbar.debug`.
-- **No account, org, workspace or folder of the user's in code or docs** (public repo; the user's rule): they're Dogbar settings with no defaults, unset leaving that part empty. No bundled defaults plist or onboarding screen; the Settings window is the first-run guide.
-- **One note, one file:** the scratchpad and the dog's Memo are the same `memo.md` in Shoji's support folder; the first launch joins the two old notes, never deleting them. Unsaved typing in Shoji wins a clash: the dog only writes while its panel has the keyboard.
-- **Shortcut lists are the user's text** (`keys.txt`): any app's keys, shown by both apps, with a starter list (Mac, Zed) until edited. Shoji's own keys stay in the `Shortcut` catalog.
-- **Dogbar starts at login from a LaunchAgent** written by `package.sh --install` (dogbar's proven way with a self-signed app, under its old label so it replaces standalone dogbar), not `SMAppService`.
-- **Quiet chrome:** glass on surfaces, never on small controls (the zen icons and a Hub card's buttons are bare); pane controls appear on hover. Lantern, stones and bamboo are the only custom control glyphs; the rest are SF Symbols. The bonsai is decoration, shown only where no status is.
-- **⌘ numbers overhang a card's top-leading corner;** mini cards use the same badge, which can touch the previous card's count badge while ⌘ is held.
-- **Native notifications** over own popups: they follow Focus and screen sharing and keep a history.
-- **⌘K is a popup terminal**, not a command field: completion, aliases and interactive commands come free. ⌘/ shows shortcuts, as a sheet so Esc never reaches a terminal.
-- **The quick terminal, scratchpad and mdv reader are temporary windows:** children of Shoji's window (above it, not above other apps), never minimized, nothing about their frame remembered. Only the scratchpad's text is kept.
-- **mdv is the user's, never bundled:** Shoji runs it through the login shell (PATH like a thread's) and only offers it once found there.
-- **`schemaVersion` only for shapes another Shoji can't read;** optional additions stay on version 1 (AGENTS invariant 9).
-- **Self-signed is enough:** Shoji is for the user's own Mac, so no Developer ID or notarization.
-- **Releases follow the version:** bumping `MARKETING_VERSION` in a PR is the decision; merging publishes `vX.Y.Z` with its DMG.
-- **Names and ids:** the app is Shoji, *Hachi no Shoji* (ハチの障子) where there's room for the story. `fi.yan.shoji`, Debug `fi.yan.shoji.debug` (Shoji Debug), so the two never share notifications or settings.

@@ -63,6 +63,7 @@ final class Store: ObservableObject {
     }
 
     func fetch() {
+        guard !isDemo else { return }
         // Separate from the GitHub fetch, so a Linear outage never blanks the PR counts. Parts switched off aren't fetched.
         if Part.linear.isOn {
             fetchLinear { status, error in
@@ -96,12 +97,14 @@ final class Store: ObservableObject {
 
     /// Republishing an unchanged meeting is what redraws the countdown every minute.
     func refreshMeeting() {
+        guard !isDemo else { return onChange() }
         calendarAllowed = EKEventStore.authorizationStatus(for: .event) == .fullAccess
         meeting = nextMeeting()
         onChange()
     }
 
     func refreshBranches() {
+        guard !isDemo else { return }
         // The last counts stay while git recounts, if the branch is the same, so nothing flickers.
         let old = branches
         let clones = watchedClones

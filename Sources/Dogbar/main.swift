@@ -645,8 +645,10 @@ final class DogBar: NSObject, NSApplicationDelegate {
         store.fetch()
         registerHotKey()
         // macOS asks once. EventKit answers off the main thread, so the closure can't be main-actor isolated.
-        calendarStore.requestFullAccessToEvents { @Sendable [weak self] _, _ in
-            DispatchQueue.main.async { self?.store.refreshMeeting() }
+        if !isDemo {
+            calendarStore.requestFullAccessToEvents { @Sendable [weak self] _, _ in
+                DispatchQueue.main.async { self?.store.refreshMeeting() }
+            }
         }
         NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: calendarStore, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.store.refreshMeeting() }
@@ -675,6 +677,12 @@ final class DogBar: NSObject, NSApplicationDelegate {
         center.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.close() }
         }
+        #if DEBUG
+        if isDemo {
+            toggle(byHotKey: false)
+            store.showDemo()
+        }
+        #endif
     }
 
     private func render() {
@@ -699,6 +707,18 @@ final class DogBar: NSObject, NSApplicationDelegate {
             image = withCountdown(dog, indicator)
         }
         button.image = image
+        #if DEBUG
+        if isDemo, let path = ProcessInfo.processInfo.environment["DOGBAR_DEMO_ICON"], let image,
+           let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(image.size.width * 4), pixelsHigh: Int(image.size.height * 4),
+                                      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) {
+            rep.size = image.size
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+            image.draw(in: NSRect(origin: .zero, size: image.size))
+            NSGraphicsContext.restoreGraphicsState()
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(filePath: path))
+        }
+        #endif
 
         button.alphaValue = iconOpacity
         let meetingLine = store.meeting.map { "\($0.title) \(untilText($0.start) == "now" ? "now" : "in " + untilText($0.start))" }
@@ -876,7 +896,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
         let mouse = NSEvent.mouseLocation
         let here = NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? dogScreen
         let frame: NSRect
-        if openedByHotKey && here != dogScreen {
+        if isDemo || (openedByHotKey && here != dogScreen) {
             let visible = here.visibleFrame
             frame = NSRect(x: visible.maxX - size.width - 8, y: visible.maxY - size.height - 6, width: size.width, height: size.height)
         } else {
