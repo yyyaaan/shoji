@@ -661,7 +661,7 @@ struct PanelView: View {
             }
             .padding(.horizontal, 8).padding(.vertical, 5)
             if s.chromeProfiles.isEmpty {
-                Text("Run tools/dogbar/sync-chrome-profiles to list profiles")
+                Text("Run scripts/sync-chrome-profiles to list profiles")
                     .font(.system(size: 12)).foregroundStyle(.secondary).padding(8)
             }
             ForEach(Array(s.chromeProfiles.prefix(9).enumerated()), id: \.element) { index, profile in

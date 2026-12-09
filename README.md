@@ -47,7 +47,7 @@ Shoji is deliberately not an editor, a diff viewer or an agent client. It never 
 - **One click, or ⌃⌥D from anywhere.** Your review queue with filters and approval at a glance, Linear's inbox and assigned work, the next meeting, your worktrees (opened in Zed or VS Code), the branches your clones are on, and a memo that is also Shoji's scratchpad (⇧⌘K).
 - **Your shortcut lists.** Keys that keep slipping your mind, for any app, in a plain text file; the dog's Keys (K) and Shoji's ⌘/ both show them.
 - **Settings (⌘,).** Connect GitHub and Linear with a token in your keychain, allow the calendar, switch parts on or off, and set your orgs, team, workspace and folders. Nothing is built in, and anything not connected simply leaves its place empty.
-- **Always there.** It starts at login and keeps running when Shoji quits; its own Quit quits both. Details in [docs/dogbar.md](docs/dogbar.md).
+- **Always there.** It starts with Shoji, and at login once installed with `scripts/package.sh --install`; it keeps running when Shoji quits, and its own Quit quits both. Details in [docs/dogbar.md](docs/dogbar.md).
 
 > [!NOTE]
 > Shoji is an early preview (v0). Folder, command and agent status need zsh (the macOS default). For Codex, run `/hooks` once in a Codex session inside Shoji and trust Shoji's hooks: Codex runs no hook you haven't reviewed.

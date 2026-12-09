@@ -686,6 +686,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
     }
 
     private func render() {
+        if settingsWindow?.isVisible == true { settings.fetchErrors = (store.error, store.linearError) }
         let counts = store.counts
         guard let button = statusItem.button else { return }
         button.imagePosition = .imageOnly
@@ -793,11 +794,21 @@ final class DogBar: NSObject, NSApplicationDelegate {
     /// The panel is the key window, so its keys need no permission.
     private func handleKey(_ event: NSEvent) -> Bool {
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
-        // While the memo is edited, keys are text (⌘X ⌘C ⌘V come through the menu); only Esc leaves.
+        // While the memo is edited, keys are text and only Esc leaves. The panel doesn't activate the dog, so its menu
+        // can't be relied on for editing keys; they're passed to the text view here.
         if store.editingMemo {
-            guard event.keyCode == 53 else { return false }
-            withAnimation(.snappy(duration: 0.2)) { store.editingMemo = false }
-            return true
+            if event.keyCode == 53 { withAnimation(.snappy(duration: 0.2)) { store.editingMemo = false }; return true }
+            guard event.modifierFlags.contains(.command) else { return false }
+            let action: String? = switch key {
+            case "x": "cut:"
+            case "c": "copy:"
+            case "v": "paste:"
+            case "a": "selectAll:"
+            case "z": event.modifierFlags.contains(.shift) ? "redo:" : "undo:"
+            default: nil
+            }
+            guard let action else { return false }
+            return NSApp.sendAction(Selector(action), to: nil, from: nil)
         }
         // "C" mode takes the next key: a digit picks a profile, anything else just leaves the mode.
         if store.choosingProfile {
@@ -839,6 +850,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
     func showSettings() {
         close()
         settings.reload()
+        settings.fetchErrors = (store.error, store.linearError)
         if settingsWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(m: settings)))
             window.title = "Dogbar Settings"

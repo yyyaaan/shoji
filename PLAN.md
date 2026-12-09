@@ -14,8 +14,12 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 Priorities follow the user's wishes. Keep items one line, small enough for one PR.
 
 ### Now (the user's checks)
-- [ ] One memo after the install: the first launch joins the old scratchpad and dogbar memo into `memo.md`; an edit in the dog's Memo shows in an open ⇧⌘K window, and one in ⇧⌘K shows the next time the dog opens
+- [ ] One memo after the install (quit Shoji first, or restart it right after; a note that seems missing is in `scratchpad.txt`): the first launch joins the old scratchpad and dogbar memo into `memo.md`; an edit in the dog's Memo shows in an open ⇧⌘K window, and one in ⇧⌘K shows the next time the dog opens
 - [ ] ⌘/ shows your lists and the dog's keys on the right; "Edit your lists" (or Dogbar Settings › Your shortcuts) opens `keys.txt`, and an edit shows in the sheet's next opening and the dog's K
+- [ ] ⌘, from a frontmost, full-screen Shoji brings Dogbar Settings forward, with the dog running and with none
+- [ ] A wrong token reads "Token found" in Dogbar Settings with the fetch's error; the panel's memo takes ⌘V ⌘A ⌘C ⌘X ⌘Z (M, then ↩)
+- [ ] A DMG of this branch: Open Anyway on Shoji lets the nested dog start (its calendar prompt names Dogbar); updating from a DMG while an older dog runs replaces that dog at Shoji's next launch
+- [ ] ⌘/ (now 1180 pt wide) in a Split View tile and on the smallest display in use
 - [ ] Dogbar Settings with your real keychain: GitHub and Linear read Connected; switching a part off hides it from the panel and its keys (M, W); Choose… fills a folder; ⌘V pastes in its fields; typing there with the panel still open stays text; the full panel (PRs, Linear, worktrees, branches) looks as it did in dogbar
 - [ ] Dogbar after `scripts/package.sh --install`: one dog, its old choices (editor, browser, countdown) kept; back after a logout; Shoji's ⌘Q leaves it; its … › Quit quits Shoji (asking when busy) and then itself, and keeps both when that's cancelled, after which Shoji's ⌘Q still leaves the dog; calendar asks once and the countdown shows after that answer
 - [ ] Floating windows in Split View (compact, a full-screen tile): ⌘K and ⇧⌘K open inside the tile, can be dragged and resized there, and close cleanly

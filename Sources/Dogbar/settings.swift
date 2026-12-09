@@ -15,6 +15,8 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var github = false
     @Published private(set) var linear = false
     @Published private(set) var calendar = EKEventStore.authorizationStatus(for: .event)
+    /// The last fetch's errors: a token in the keychain can still be wrong or expired.
+    @Published var fetchErrors: (github: String?, linear: String?) = (nil, nil)
     private var loading = false
     var onApply: () -> Void = {}
 
@@ -85,9 +87,9 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section {
-                connection("GitHub", account: "github", connected: m.github, what: "a classic token with the repo and read:org scopes",
+                connection("GitHub", account: "github", connected: m.github, error: m.fetchErrors.github, what: "a classic token with the repo and read:org scopes",
                            link: ("Create a token", "https://github.com/settings/tokens/new?scopes=repo,read:org&description=dogbar"))
-                connection("Linear", account: "linear", connected: m.linear, what: "a personal API key",
+                connection("Linear", account: "linear", connected: m.linear, error: m.fetchErrors.linear, what: "a personal API key",
                            link: ("Linear's security settings", "https://linear.app/settings/account/security"))
                 calendarRow
             } header: {
@@ -140,16 +142,20 @@ struct SettingsView: View {
             .foregroundStyle(on ? AnyShapeStyle(Color.green) : AnyShapeStyle(.secondary))
     }
 
-    private func connection(_ name: String, account: String, connected: Bool, what: String, link: (String, String)) -> some View {
+    private func connection(_ name: String, account: String, connected: Bool, error: String?, what: String, link: (String, String)) -> some View {
         let command = "security add-generic-password -s dogbar -a \(account) -U -w"
+        let working = connected && error == nil
         return VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(name)
                 Spacer()
-                state(connected, "Connected", "Not connected")
+                state(working, "Connected", connected ? "Token found" : "Not connected")
             }
-            if !connected {
-                Text("Add \(what) to your keychain from Terminal; it asks for the token:")
+            if let error, connected {
+                Text("The last fetch failed: \(error)").font(.callout).foregroundStyle(.secondary)
+            }
+            if !working {
+                Text(connected ? "To replace the token, run this in Terminal; it asks for the new one:" : "Add \(what) to your keychain from Terminal; it asks for the token:")
                     .font(.callout).foregroundStyle(.secondary)
                 HStack {
                     Text(verbatim: command).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
