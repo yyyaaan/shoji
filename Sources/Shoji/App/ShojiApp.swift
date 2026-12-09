@@ -56,6 +56,7 @@ struct ShojiApp: App {
         let sessions = TerminalSessions(store: store, context: context)
         _sessions = State(initialValue: sessions)
         if !Self.isHeadless {
+            DogbarHelper.start()
             AppDelegate.store = store
             AppDelegate.sessions = sessions
             sessions.lookForMarkdownReader()

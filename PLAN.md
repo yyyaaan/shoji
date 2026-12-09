@@ -5,8 +5,9 @@ The current state of Shoji: what's next, what to watch out for, and why things a
 ## Status
 
 - **Released:** v0.10.1: a review pass (four small fixes, shared UI types in their own files, sturdier tests).
-- **In progress (`popup-window`, v0.11.0):** the quick terminal in its own floating window, Esc to close it at the prompt, the ⇧⌘K scratchpad, and View › Read Markdown with mdv; reviewed, review settled.
-- **Next up:** merge (publishes v0.11.0), then the user's checks of the floating windows under Now.
+- **Merged:** v0.11.0's floating windows (quick terminal, scratchpad, mdv reader); the user's checks are under Now.
+- **In progress (`dogbar-helper`):** dogbar joins Shoji as Dogbar, the menu bar dog in its own process inside Shoji.app: started at login by the LaunchAgent `package.sh --install` writes and by a Release Shoji, Quit in its panel quitting Shoji too, tokens from the keychain only, accounts and folders from its defaults (nothing built in). Built, tests green, `Dogbar --once` checked; nothing seen live yet. Don't push until the user has answered whether `dog.png` (in `dogasset.swift`) may be published.
+- **Next up:** the user's Dogbar checks under Now, then the rest of the merge under Next.
 - **Blockers:** none.
 
 ## Tasks
@@ -14,6 +15,7 @@ The current state of Shoji: what's next, what to watch out for, and why things a
 Priorities follow the user's wishes. Keep items one line, small enough for one PR.
 
 ### Now (the user's checks)
+- [ ] Dogbar after `defaults write dev.dogbar …` (docs/dogbar.md › Configuration) and `scripts/package.sh --install`: one dog, its old choices (editor, browser, countdown) kept; back after a logout; Shoji's ⌘Q leaves it; its … › Quit quits Shoji (asking when busy) and then itself, and keeps both when that's cancelled, after which Shoji's ⌘Q still leaves the dog; calendar asks once and the countdown shows after that answer
 - [ ] Floating windows in Split View (compact, a full-screen tile): ⌘K and ⇧⌘K open inside the tile, can be dragged and resized there, and close cleanly
 - [ ] Floating windows (only window frames and focus were checked, through a probe; nothing pressed or seen): ⌘K and ⇧⌘K windows look right (glass header, solid body, rounded corners, shadow), drag by the header, resize from the edges, have no window buttons, and open fresh at the default place each time; clicking a pane leaves them open and typing goes to the pane; ⌘K / ⇧⌘K bring them back, then close them; ⌘W closes the one at the keyboard, else the thread; in Split View (compact) they fit
 - [ ] Esc closes the quick terminal at an idle prompt, but reaches vim, fzf's ⌃R, less and Claude Code while they run; Esc during Japanese input cancels the composition only; the Hub's Esc still works with the windows open but not at the keyboard
@@ -29,6 +31,9 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 - [ ] The terminal checklist below, at the next SwiftTerm bump
 
 ### Next
+- [ ] Dogbar settings: a Settings window in Dogbar (Shoji's Settings… opens it) with each section on or off, editing the setup keys in its defaults (owners, team, primary repo, Linear workspace, worktree folder, watched clones; docs/dogbar.md › Configuration), its empty state the first-run guide, each token's state with its `security add-generic-password -s dogbar -a <account> -U -w` line to copy, and calendar's Allow (or System Settings once refused); an unconnected section leaves its place empty with a small "not connected" note only where it fits
+- [ ] One memo: Dogbar's Memo and Shoji's scratchpad share one file, Shoji reloading it when Dogbar writes (today Shoji reads it only at launch and would overwrite)
+- [ ] Dogbar's Keys in Shoji's ⌘/ sheet, its Zed list editable rather than built in
 - [ ] A held ⌘W closes a floating window, then on repeat the focused thread (an idle one without asking): ignore ⌘W repeats once it has closed something
 - [ ] Codex started through an alias or an env prefix is taken for Claude (the socket hooks don't name their agent), so a relaunch runs `claude --resume` on its session: have the zsh functions export the agent and `shoji-hook` send it
 
@@ -163,6 +168,8 @@ Shell reports from the zsh integration: `cwd;<path>` each prompt, `cmd;<line>` b
 - **⌘W is Close Thread, or Close Pane on an empty pane:** `ShojiCommands` replaces `.saveItem`, which also removes Close Window. `focusedPaneId` may be an empty pane; `focusedThreadId` is only ever a thread.
 - **`NSApp` is nil during `ShojiApp.init`.** `Notifier` waits for `didFinishLaunchingNotification`; tests never build it, so launch the Debug app after changing launch wiring.
 - **Debug notifications** ask once as "Shoji Debug" and post nothing while its window is in sight. `scripts/shoji-hook` with `SHOJI_THREAD_ID` and `SHOJI_SOCKET` raises needs-you without an agent.
+- **A Debug Shoji never starts the dog** (`#if !DEBUG` in `DogbarHelper`), so it can't add a second one beside the installed dog. A dog that finds another copy of itself running quits at launch (login and Shoji can both start it). Run the Debug dog by hand (AGENTS › Commands) after quitting the installed one; two dogs both want ⌃⌥D.
+- **Sign the dog before Shoji:** `package.sh` signs `Contents/Library/LoginItems/Dogbar.app` first, since signing Shoji seals its contents.
 - **One Debug Shoji at a time:** a second instance takes over `hook.sock`, and both write `threads.json`.
 - **A blank icon in ⌘Tab or the Dock is a stale icon cache:** `touch` the app bundle and `lsregister -f` it, then relaunch.
 - **Icon Composer:** XcodeGen adds `AppIcon.icon` as one `wrapper.icon` file, compiled with `ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon`. Check renders with `ictool <file>.icon --export-image --platform macOS --rendition Default|Dark|ClearLight|TintedDark …`.
@@ -207,7 +214,12 @@ Run by hand with Claude Code in Shoji after every SwiftTerm bump (AGENTS invaria
 - **You stop processes yourself:** no Stop or command Restart buttons; ⌃C in the terminal and Close Thread (which asks) are the ways. Restart is only for a shell that has ended.
 - **Git branch from `.git/HEAD`** (worktrees too), never a `git` process.
 - **Hub screen lines once a second,** only while the Hub shows and for cards in view (about 1 ms a snapshot).
-- **Options are one-click menu items;** there's no Settings window. A wish that would need one gets a menu item or isn't built.
+- **Options are one-click menu items** in Shoji; Dogbar's setup (accounts, folders, sections) gets a Settings window in Dogbar, since it's more than switches and the repo is public (the user's call).
+- **Dogbar is its own process in Shoji.app** (the user's choice over one process): it outlives Shoji's ⌘Q, and its Quit quits both, Shoji first so its busy check can still say no. Only Dogbar reads web APIs and the calendar; its PR list, clone branches and their `git rev-list` counts are Dogbar's, not Shoji's, and its collar is colour-only (all accepted by the user).
+- **Dogbar's tokens come only from the keychain** (service `dogbar`, accounts `github` and `linear`; the user's choice): no env vars, no `gh`, no sign-in flow.
+- **Dogbar keeps its `dev.dogbar` identity** so its defaults carry over; Debug is `dev.dogbar.debug`.
+- **No account, org, workspace or folder of the user's in code or docs** (public repo; the user's rule): they're Dogbar settings with no defaults, unset leaving that part empty. No bundled defaults plist or onboarding screen; the Settings window is the first-run guide.
+- **Dogbar starts at login from a LaunchAgent** written by `package.sh --install` (dogbar's proven way with a self-signed app, under its old label so it replaces standalone dogbar), not `SMAppService`.
 - **Quiet chrome:** glass on surfaces, never on small controls (the zen icons and a Hub card's buttons are bare); pane controls appear on hover. Lantern, stones and bamboo are the only custom control glyphs; the rest are SF Symbols. The bonsai is decoration, shown only where no status is.
 - **⌘ numbers overhang a card's top-leading corner;** mini cards use the same badge, which can touch the previous card's count badge while ⌘ is held.
 - **Native notifications** over own popups: they follow Focus and screen sharing and keep a history.

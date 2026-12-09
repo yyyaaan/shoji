@@ -23,7 +23,7 @@ Coding agents like Claude Code and Codex sit next to long-running tasks like `pn
 
 Agent CLIs are at their best in a real terminal, but a dozen terminal tabs hide which agent is waiting on you. Shoji keeps every session (a **thread**) as a glass **card** on a **shelf**, opens the ones you are working with in **panes**, and shows at a glance which agent is working, done, or blocked on your answer.
 
-Shoji is deliberately not an editor, a diff viewer or an agent client. It never talks to a model or an API: Claude Code and Codex stay plain CLIs on your own subscription, and Shoji only hosts their terminals and listens to their hooks.
+Shoji is deliberately not an editor, a diff viewer or an agent client. It never talks to a model: Claude Code and Codex stay plain CLIs on your own subscription, and Shoji only hosts their terminals and listens to their hooks. Only Dogbar, its menu bar dog, reads GitHub, Linear and your calendar.
 
 ## Features
 
@@ -37,6 +37,7 @@ Shoji is deliberately not an editor, a diff viewer or an agent client. It never 
 - **Sizes your way.** ⌘+ and ⌘− size the terminal text, View › Interface Size the chrome, and ⌥⌘+ / ⌥⌘− keep one pane bigger or smaller than the rest.
 - **Real terminals, native chrome.** SwiftTerm with Metal, your login shell's environment, 10,000 lines of scrollback. Liquid Glass on the chrome; terminals sit on a dark background that lets a little of the window's light through, never blurred.
 - **Agents in containers too.** Run `claude` or `codex` in a devcontainer (`devcontainer exec`, `docker exec`) from a thread and its card still shows working, needs you and done. The Threads menu copies the hooks to add in the container: Claude Code's into the project's `.claude/settings.local.json` (or the container's `~/.claude/settings.json`), merged with any hooks already there; Codex's as a line at the top of the container's `~/.codex/config.toml`, trusted once in `/hooks`. On the Mac they do nothing.
+- **Dogbar in the menu bar.** A sitting dog whose collar tells your GitHub review queue, with Linear counts, your next meeting and your worktrees one click (or ⌃⌥D) away. It keeps running when Shoji quits (and starts at login when installed with `scripts/package.sh --install`); its Quit quits both. Your accounts and folders are settings, never built in. Tokens come from your keychain; see [docs/dogbar.md](docs/dogbar.md).
 - **Status from the CLI itself.** Claude Code and Codex report through their own hooks, added per launch, so `~/.claude` and `~/.codex` are never touched. Shoji never scrapes terminal output.
 
 > [!NOTE]

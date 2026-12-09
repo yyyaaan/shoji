@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+# Copies Chrome's profile names to ~/.config/dogbar/chrome-profiles for dogbar's profile button.
+# Run in your own terminal: macOS guards Chrome's data from other apps, so the terminal asks once for access.
+import json, os
+
+state = os.path.expanduser("~/Library/Application Support/Google/Chrome/Local State")
+out = os.path.expanduser("~/.config/dogbar/chrome-profiles")
+profiles = json.load(open(state))["profile"]["info_cache"]
+rows = sorted(((d, p["name"]) for d, p in profiles.items()), key=lambda r: r[1].lower())
+os.makedirs(os.path.dirname(out), exist_ok=True)
+with open(out, "w") as f:
+    f.writelines(f"{d}\t{name}\n" for d, name in rows)
+print(f"{len(rows)} profiles written to {out}")
