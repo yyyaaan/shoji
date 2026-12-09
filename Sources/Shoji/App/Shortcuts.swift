@@ -51,6 +51,7 @@ extension Shortcut {
     static let paneZoomOut = Shortcut(title: "Smaller Text in Pane", key: "-", modifiers: [.command, .option], keyLabel: "−")
     static let paneActualSize = Shortcut(title: "Pane Text Like Others", key: "0", modifiers: [.command, .option])
     static let showShortcuts = Shortcut(title: "Keyboard Shortcuts", key: "/")
+    static let dogbarSettings = Shortcut(title: "Dogbar Settings…", key: ",")
     static let hub = Shortcut(title: "Hub", key: "h", modifiers: [.command, .shift], hint: "Esc goes back")
 
     // Handled inside the terminal; listed for reference only.
@@ -74,7 +75,7 @@ struct ShortcutSection: Identifiable {
         ],
         [
             ShortcutSection(title: "Arrange", symbol: "square.grid.2x2", shortcuts: [.singlePane, .twoColumns, .threePanes, .grid]),
-            ShortcutSection(title: "View", symbol: "textformat.size", shortcuts: [.hub, .zoomIn, .zoomOut, .actualSize, .paneZoomIn, .paneZoomOut, .paneActualSize, .showShortcuts]),
+            ShortcutSection(title: "View", symbol: "textformat.size", shortcuts: [.hub, .zoomIn, .zoomOut, .actualSize, .paneZoomIn, .paneZoomOut, .paneActualSize, .showShortcuts, .dogbarSettings]),
             ShortcutSection(title: "In a terminal", symbol: "terminal", shortcuts: [.newline, .copy, .paste, .openLink]),
         ],
     ]
@@ -97,6 +98,10 @@ struct ShojiCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button("About Shoji") { showAbout() }
+        }
+
+        CommandGroup(replacing: .appSettings) {
+            button(.dogbarSettings) { DogbarHelper.openSettings() }
         }
 
         CommandGroup(replacing: .newItem) {

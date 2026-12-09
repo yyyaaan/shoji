@@ -1,0 +1,101 @@
+# Dogbar
+
+A sitting dog in the macOS menu bar, its collar telling your GitHub review queue, with Linear counts, your next meeting, worktrees, a memo and your shortcut lists in a Liquid Glass panel below it. It ships inside Shoji.app as its own process (`Contents/Library/LoginItems/Dogbar.app`), so it keeps running when Shoji quits; its Quit quits Shoji too.
+
+| Collar | Meaning |
+|---|---|
+| amber | at least one PR is waiting on you personally |
+| green | nothing on you, but your team has PRs waiting |
+| none (the dog's own colour) | queue is clear |
+| `!` circle in place of the dog | the last fetch failed; the reason is in the panel and the tooltip |
+
+## The panel
+
+Click the dog or press **⌃⌥D** anywhere. Control Center style modules, top to bottom:
+
+- **Dog tile:** the dog, the last update time, Linear's unread count and assigned work in Linear's own glyphs (in progress, todo, backlog, and snoozed only when there is some). A click opens the Linear inbox. The count is deliberately raw: the goal is an inbox at zero.
+- **Me and Team tiles:** review requests for you and for your team. A click shows only that group; again brings the rest back.
+- **Meeting tile:** the next meeting within 24 hours (or started under 5 minutes ago), not all-day, cancelled or declined, with the time to go. A click opens Calendar.
+- **PR list:** Me, Team, then Own, told apart by the chip's icon, never colour. The `Me`, `Team`, `Own` pills are filters (kept while the dog runs, reset at restart). On your own PRs the chip's fill is the review decision: green approved, red changes requested. The primary repo's name is left off its chips. Right-click a PR to ignore it or copy its link; ignored PRs (`~/.config/dogbar/ignore`, one `owner/repo#number` per line) stop counting and an `n ignored` menu restores them. Past 9 rows the list scrolls.
+- **Branches:** one quiet line with what the two watched clones have checked out, `main` dimmer so a forgotten feature branch stands out, and `↑2 ↓6` against the upstream as of the clone's last fetch (the dog never fetches).
+- **Worktrees:** every `<repo>/<branch>` under the worktrees folder, newest first; Linear branch names (`eng-1234-fix-late-upload`) show their issue number and a readable title. A click opens it in Zed, a Zed thread (`zed <dir>`, following Zed's `cli_default_open_behavior`) or VS Code.
+- **Memo:** one note, shared with Shoji's scratchpad (⇧⌘K), shown as inline Markdown; ↩ or a click edits the raw text, Esc leaves. TextEdit opens the file.
+- **Keys** (K): your shortcut lists, then the dog's own; see Shortcut lists.
+- **Footer:** Chrome profiles, a menu with Settings… and the quick choices (links in which browser, worktrees in which editor, countdown design), Keys, and `…` for refresh and quit.
+
+Esc, a click outside, the dog again or a Space switch closes it; it updates in place while open.
+
+**Keys while open:** ↑↓ move through PRs then worktrees, ↩ opens, ⌘C copies the link, 1 2 3 toggle the filters, W worktrees, M memo, K keys, C then a digit opens Chrome in that profile, F a new Finder window, R refreshes, ⌘, Settings, Esc closes.
+
+**Quit** asks Shoji to quit (the distributed notification `fi.yan.shoji.quitAll`), so Shoji can still ask about anything running; Shoji takes the dog along only if its own quit goes through. With no Shoji running, the dog just quits.
+
+## The countdown
+
+From 20 minutes before a meeting a small countdown leads the dog in the menu bar: a bone filling up, paw prints walking up to it (3, 2, 1), or a ball rolling to its paws. It's in the menu bar's ink, green from 10 minutes, amber from 2 through the grace minutes, the collar's own colours. **Rotate** (the default) gives each meeting the next design by its place in the day.
+
+## Settings
+
+**⌘,** in the panel or in Shoji, or Settings… in the footer menu. Its empty state is the first-run guide.
+
+- **Connections:** GitHub and Linear read Connected, Not connected, or Token found when the last fetch failed (with its error), the last two with the line to store a token, a link to make one, and Check Again. Calendar reads Allowed, Allow… while macOS hasn't asked, or Open System Settings after a no (macOS asks only once).
+- **Show:** each part on or off: GitHub review queue (tiles, list, collar), Linear, meeting and countdown, worktrees, memo, clone branches. A part switched off isn't fetched.
+- **Your shortcuts:** opens `keys.txt` in TextEdit.
+- **GitHub, Linear, Folders:** the setup below.
+
+**Not connected is not an error:** the part's place stays empty but for one quiet note ("GitHub not connected"), which opens Settings. The `!` dog is only for a failed fetch.
+
+Your accounts and folders are never in the code. They live in Dogbar's defaults (`dev.dogbar`, Debug `dev.dogbar.debug`) with nothing built in, read on every use; `defaults write` works too:
+
+| Key | Type | What | Unset |
+|---|---|---|---|
+| `githubOwners` | array | orgs and accounts whose PRs count | everything the token can see |
+| `githubTeam` | string | `org/team` whose review requests make the Team group | no Team group |
+| `primaryRepo` | string | the repo left off the chips | every chip labelled |
+| `linearWorkspace` | string | the slug in your Linear URLs, for the inbox link | the tile opens nothing |
+| `worktreesFolder` | string | holds `<repo>/<branch>` worktrees (`~` allowed) | no worktrees row |
+| `watchedClones` | array | clones whose branch shows, first two | no branch line |
+| `showGithub` … `showBranches` | bool | the parts under Show | on |
+| `browser`, `editor`, `countdown` | string | the footer's quick choices | system, `zed`, `rotate` |
+
+## Tokens
+
+Only from the keychain: generic passwords with service `dogbar`, account `github` or `linear`. Store one with `security add-generic-password -s dogbar -a github -U -w` (`-w` last, so it prompts and the token stays out of your history). The dog reads it through `/usr/bin/security`, which made the item, so there's no access prompt; `-A` isn't needed.
+
+- **GitHub:** a classic token (`https://github.com/settings/tokens/new?scopes=repo,read:org&description=dogbar`): `repo` for private repos, `read:org` for team requests. Fine-grained tokens need org-owner approval for org repos.
+- **Linear:** a personal API key (Settings › Security & access).
+
+## Shortcut lists
+
+`keys.txt` in Shoji's support folder holds your shortcuts for any app: a `# Group` line, then a line per shortcut, the keys, two spaces or a tab, and what they do. The dog's Keys module and Shoji's ⌘/ sheet both show it, then the dog's own keys (`DogbarKeys.panel`), the first 24 keys of your lists and how many more. Until the file exists, a starter list (Mac, Zed) from `PersonalKeys.starter`.
+
+## Running it
+
+- **Build:** the `Dogbar` target in `project.yml`, built with Shoji and embedded in it; code in `Sources/Dogbar`, with `Sources/Shared` (memo, shortcut lists) compiled into both apps.
+- **Start at login:** `scripts/package.sh --install` writes `~/Library/LaunchAgents/dev.dogbar.plist` (`RunAtLoad`, no `KeepAlive`, so Quit sticks) pointing into `/Applications/Shoji.app`, and restarts the dog from the new copy. A Release Shoji also starts the dog when it isn't running, and replaces one started before the installed copy (a DMG or hand update); a second copy quits at launch, so there's one dog. Remove it with `launchctl bootout gui/$(id -u)/dev.dogbar && rm ~/Library/LaunchAgents/dev.dogbar.plist`.
+- **Debug:** a Debug Shoji never starts the dog on its own (only its ⌘, does). Run the Debug dog with `open build/Build/Products/Debug/Shoji.app/Contents/Library/LoginItems/Dogbar.app` after quitting the installed one; two dogs both want ⌃⌥D. `--demo` fills it with invented data for screenshots (`docs/images/README.md`).
+- **Identity and signing:** `dev.dogbar`, so the old standalone dogbar's choices carry over. `package.sh` signs it with "Shoji Local" before Shoji, so calendar and Finder access survive updates; ad-hoc (CI) builds ask again.
+- **From a terminal:** `…/Dogbar.app/Contents/MacOS/Dogbar --once` runs the same lookups and prints the counts, chips and titles: the first thing to run when something looks wrong. It sees the terminal's calendar access, not the dog's.
+
+## Technical notes
+
+- **The glass recipe** is Control Center's: a borderless, non-activating `NSPanel` at `.popUpMenu` level, always dark appearance, white ink in three grades (`ink`), each module its own `.regular` glass with a hairline, and a blurred `Shade` behind it all instead of a frame. Glass goes behind the content as a layer (on the content it blends the content's own text into the backdrop); no `GlassEffectContainer` around it (it hoists every shape on top of the text); no `NSVisualEffectView` (it draws a flat box); the shade's blur stays inside the 20 pt margin, or the window edge clips it into a line.
+- **Checking the look:** `ImageRenderer` drops everything inside a glass effect, so set `panelGlass` to `false` for offscreen layout checks; for the real look, capture the window (`screencapture -l`), or have a process capture its own windows with ScreenCaptureKit (`SCShareableContent.currentProcess`), which needs no permission.
+- **The panel** overrides `canBecomeKey`, or Esc never arrives; closes on outside clicks through a global mouse monitor (no permission needed); grows downwards from under the dog, and from the hot key on another display drops in at that display's top right, as Control Center does. ⌃⌥D is a Carbon hot key, the one global shortcut API needing no Accessibility permission.
+- **Settings** is an ordinary window; an accessory app must activate for it to take the keyboard (Shoji yields to the dog before asking for it), and a small never-shown main menu gives its text fields ⌘X ⌘C ⌘V ⌘A ⌘Z and ⌘W. The memo's editing keys are passed on by the panel's key monitor instead, since the panel never activates the dog.
+- **Never `cp` over a running binary:** macOS kills it with `OS_REASON_CODESIGNING`, which isn't a signing problem. `package.sh` replaces the whole app.
+- **GitHub:** one GraphQL request with three aliased searches. `review-requested:@me` also matches team requests, so Me excludes `team-review-requested:<team>`; that works but isn't documented, and if it breaks, Team becomes an overlapping superset. `owner:` qualifiers OR together, so an org and a personal account can be listed side by side. GitHub never lets you request yourself, so your own repos show under Own.
+- **Linear:** the key goes in `Authorization` as is, with no `Bearer`. Unread is the `notificationsUnreadCount` scalar. Snoozed can't be filtered server side, so it's counted from the latest 250 notifications: a floor. Assigned counts come from three aliased `issues` queries, filtered server side, so they're exact. A Linear outage never touches the PR counts or the collar.
+- **Refresh:** every 300 s, on wake (timers don't fire asleep), and on opening the panel if the data is over 30 s old. A fetch costs 1 of GitHub's 5,000 points an hour and 276 of Linear's 3,000,000 complexity.
+- **Calendar** through EventKit, so every calendar in Calendar.app counts, Google ones included; access is tied to the code signature.
+- **Chrome profiles:** macOS guards Chrome's data from other apps, so `scripts/sync-chrome-profiles`, run once from your terminal, copies the profile names to `~/.config/dogbar/chrome-profiles`; run it again after changing profiles.
+
+## The dog
+
+`dogasset.swift` holds `dog.png` (not in this repo), line art of a sitting dog, as base64 at 256 px. One image serves every state: the collar is its only saturated region, so it is recoloured by saturation; the outline becomes the body colour with its darkness as opacity, dropping the source's pale halo. It can't be a template, having two colours, so the body is white or black by the menu bar's appearance. It's cropped to the drawing and sheared forward (`lean`), feet on the ground. Replacement art needs a transparent background and exactly one saturated region. To regenerate:
+
+```bash
+sips -Z 256 dog.png --out /tmp/dog256.png
+printf '// Generated from dog.png. Do not edit by hand.\nlet dogPNGBase64 = "%s"\n' "$(base64 -i /tmp/dog256.png | tr -d '\n')" > Sources/Dogbar/dogasset.swift
+```
+
+Tuning lives at the top of `main.swift` (`refreshInterval`, `menuOpenMinAge`, `perQueryLimit`, `iconSize`, `collarTeam`, `collarMine`, `iconOpacity`) and `panel.swift` (`groupStyle`, `listMaxRows`).

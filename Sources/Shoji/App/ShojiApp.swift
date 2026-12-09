@@ -17,16 +17,7 @@ struct ShojiApp: App {
     private static let hachiOnFinishKey = "hachiOnFinish"
 
     /// Debug builds get their own folder, so a dev build never touches the installed app's threads or socket.
-    private static let supportFolder: URL = {
-        #if DEBUG
-        let name = "Shoji-Debug"
-        #else
-        let name = "Shoji"
-        #endif
-        let folder = URL.applicationSupportDirectory.appending(path: name, directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder
-    }()
+    private static var supportFolder: URL { SharedFiles.folder }
 
     init() {
         let store: ThreadStore
@@ -38,7 +29,9 @@ struct ShojiApp: App {
             store = ThreadStore(threads: saved?.threads ?? [], layout: saved?.layout ?? PaneLayout(), fileURL: fileURL)
             store.hachiOnFinish = UserDefaults.standard.object(forKey: Self.hachiOnFinishKey) as? Bool ?? true
         }
-        let scratchpad = Scratchpad(fileURL: Self.isHeadless ? nil : Self.supportFolder.appending(path: "scratchpad.txt"))
+        if !Self.isHeadless { SharedFiles.prepareMemo() }
+        let scratchpad = Scratchpad(fileURL: Self.isHeadless ? nil : SharedFiles.memo)
+        if !Self.isHeadless { scratchpad.watch() }
         _scratchpad = State(initialValue: scratchpad)
         if !Self.isHeadless {
             NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
@@ -56,6 +49,7 @@ struct ShojiApp: App {
         let sessions = TerminalSessions(store: store, context: context)
         _sessions = State(initialValue: sessions)
         if !Self.isHeadless {
+            DogbarHelper.start()
             AppDelegate.store = store
             AppDelegate.sessions = sessions
             sessions.lookForMarkdownReader()

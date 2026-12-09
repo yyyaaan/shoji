@@ -1,14 +1,14 @@
 <div align="center">
 
-<img src="docs/images/icon.png" width="128" height="128" alt="Shoji app icon: Hachi the Akita peeking between two shoji panels">
+<img src="docs/images/icon.png" width="128" height="128" alt="App icon: Hachi the Akita peeking between two shoji panels">
 
-# Shoji
+# Hachi no Shoji
 
-*Hachi no Shoji · ハチの障子*
+*ハチの障子 · Shoji for short*
 
-**A calm, native macOS home for the terminals you keep open all day.**
+**A calm, native macOS home for the terminals you keep open all day, and a dog in the menu bar for the rest of your work.**
 
-Coding agents like Claude Code and Codex sit next to long-running tasks like `pnpm dev`, and Hachi lets you know when one of them needs you.
+Coding agents like Claude Code and Codex sit next to long-running tasks like `pnpm dev`. Hachi lets you know when one of them needs you, and Dogbar, up in the menu bar, keeps an eye on your reviews, your inbox and your next meeting.
 
 [![CI](https://github.com/yyyaaan/shoji/actions/workflows/ci.yml/badge.svg)](https://github.com/yyyaaan/shoji/actions/workflows/ci.yml)
 ![macOS 26+](https://img.shields.io/badge/macOS-26%2B-111?logo=apple)
@@ -17,13 +17,13 @@ Coding agents like Claude Code and Codex sit next to long-running tasks like `pn
 
 </div>
 
-<p align="center"><img src="docs/images/shoji.png" alt="Shoji window: a shelf of glass cards on top (Claude working on a login fix, another Claude agent asking for permission with Hachi and an orange glow, a finished Codex turn, pnpm dev and docker compose running, an idle notes shell) and split panes below with the Claude Code session and both server logs"></p>
+<p align="center"><img src="docs/images/shoji.png" alt="Shoji with invented threads: a shelf of glass cards (Claude working on a login fix, another Claude asking for permission with Hachi and an orange glow, a finished Codex turn, pnpm dev and docker compose running, a mini notes card), split panes with the Claude Code session and both server logs, and Dogbar's panel open from the menu bar with review requests, Linear counts, a meeting in 9 minutes, worktrees and the memo"></p>
 
 ## Why Shoji
 
 Agent CLIs are at their best in a real terminal, but a dozen terminal tabs hide which agent is waiting on you. Shoji keeps every session (a **thread**) as a glass **card** on a **shelf**, opens the ones you are working with in **panes**, and shows at a glance which agent is working, done, or blocked on your answer.
 
-Shoji is deliberately not an editor, a diff viewer or an agent client. It never talks to a model or an API: Claude Code and Codex stay plain CLIs on your own subscription, and Shoji only hosts their terminals and listens to their hooks.
+Shoji is deliberately not an editor, a diff viewer or an agent client. It never talks to a model: Claude Code and Codex stay plain CLIs on your own subscription, and Shoji only hosts their terminals and listens to their hooks. Only Dogbar, its menu bar dog, reads GitHub, Linear and your calendar.
 
 ## Features
 
@@ -33,11 +33,21 @@ Shoji is deliberately not an editor, a diff viewer or an agent client. It never 
 - **The Hub.** ⇧⌘H, or the lantern at the top right, swaps the panes for a card per thread, in your shelf's order: what it's waiting on or just did, its folder and git branch, its last lines, and one click into it. Esc goes back.
 - **Panes that stay out of the way.** Split any pane in any direction (⌘D, ⇧⌘D, its header's menu, or drop a card on its edge) and drag the gaps to resize. Click a card to go to its thread; ⌥-click brings it to your pane, and dropping a card, or picking it from the chevron beside a pane's name, puts it exactly there. Other panes never change behind your back, so a dev server's log stays put. Closing a thread leaves its pane empty, with a short list to pick the next one from; ⌘W again closes the pane. Closed something by accident? ⇧⌘T brings it back, the agent resumed. Files dropped on a terminal paste their paths, so a screenshot reaches Claude Code.
 - **Beside your editor.** Put Shoji in Split View next to a full-screen Zed or Chrome and drag the divider narrow: it turns compact, one column of one or two terminals, each picking its thread from a dropdown. It starts from the right-hand side of your layout; widen it and your full layout is back.
-- **Keyboard first.** ⌘K (or the bamboo at the top right) pops up a quick terminal in your thread's folder, in a window that stays while you work in the panes; ⇧⌘K keeps a plain-text scratchpad; ⌃Tab flips back to the thread you were just in, like ⌘Tab; ⌘J finds the next agent waiting on you. Hold ⌘ to see each card's key: 1–9 for ⌘1–9, ⌥1–⌥9 on moon cards, and ⌘/ for every shortcut.
+- **Keyboard first.** ⌘K (or the bamboo at the top right) pops up a quick terminal in your thread's folder, in a window that stays while you work in the panes; ⇧⌘K keeps a plain-text scratchpad, the same note as the dog's Memo; ⌃Tab flips back to the thread you were just in, like ⌘Tab; ⌘J finds the next agent waiting on you. Hold ⌘ to see each card's key: 1–9 for ⌘1–9, ⌥1–⌥9 on moon cards, and ⌘/ for every shortcut.
 - **Sizes your way.** ⌘+ and ⌘− size the terminal text, View › Interface Size the chrome, and ⌥⌘+ / ⌥⌘− keep one pane bigger or smaller than the rest.
 - **Real terminals, native chrome.** SwiftTerm with Metal, your login shell's environment, 10,000 lines of scrollback. Liquid Glass on the chrome; terminals sit on a dark background that lets a little of the window's light through, never blurred.
 - **Agents in containers too.** Run `claude` or `codex` in a devcontainer (`devcontainer exec`, `docker exec`) from a thread and its card still shows working, needs you and done. The Threads menu copies the hooks to add in the container: Claude Code's into the project's `.claude/settings.local.json` (or the container's `~/.claude/settings.json`), merged with any hooks already there; Codex's as a line at the top of the container's `~/.codex/config.toml`, trusted once in `/hooks`. On the Mac they do nothing.
 - **Status from the CLI itself.** Claude Code and Codex report through their own hooks, added per launch, so `~/.claude` and `~/.codex` are never touched. Shoji never scrapes terminal output.
+
+## Dogbar, the dog in the menu bar
+
+<p align="center"><img src="docs/images/dogbar.png" width="560" alt="Dogbar with invented data: the dog in the menu bar, amber collar and paw prints counting down to a meeting, and its glass panel below"></p>
+
+- **A collar for your reviews.** Amber when a PR waits on you, green when it waits on your team, none when the queue is clear. Paw prints, a filling bone or a rolling ball count down the last 20 minutes to your next meeting.
+- **One click, or ⌃⌥D from anywhere.** Your review queue with filters and approval at a glance, Linear's inbox and assigned work, the next meeting, your worktrees (opened in Zed or VS Code), the branches your clones are on, and a memo that is also Shoji's scratchpad (⇧⌘K).
+- **Your shortcut lists.** Keys that keep slipping your mind, for any app, in a plain text file; the dog's Keys (K) and Shoji's ⌘/ both show them.
+- **Settings (⌘,).** Connect GitHub and Linear with a token in your keychain, allow the calendar, switch parts on or off, and set your orgs, team, workspace and folders. Nothing is built in, and anything not connected simply leaves its place empty.
+- **Always there.** It starts with Shoji, and at login once installed with `scripts/package.sh --install`; it keeps running when Shoji quits, and its own Quit quits both. Details in [docs/dogbar.md](docs/dogbar.md).
 
 > [!NOTE]
 > Shoji is an early preview (v0). Folder, command and agent status need zsh (the macOS default). For Codex, run `/hooks` once in a Codex session inside Shoji and trust Shoji's hooks: Codex runs no hook you haven't reviewed.
@@ -59,7 +69,7 @@ scripts/package.sh --install   # Release build into /Applications (without --ins
 open /Applications/Shoji.app
 ```
 
-Apps you build yourself open without a Gatekeeper prompt.
+Apps you build yourself open without a Gatekeeper prompt. `--install` also starts Dogbar, and starts it again at every login. Then open Dogbar Settings (⌘,) to connect GitHub and Linear: each token goes in your keychain with `security add-generic-password -s dogbar -a github -U -w` (or `-a linear`), which asks for it.
 
 ### Download
 
@@ -71,7 +81,7 @@ Every version merged to `main` publishes a DMG on [Releases](https://github.com/
 |---|---|
 | New thread (next to the current card) | ⌘N |
 | Quick terminal in this folder (closing keeps a running command as a thread) | ⌘K |
-| Scratchpad (plain text, kept) | ⇧⌘K |
+| Scratchpad (plain text, kept; the dog's Memo too) | ⇧⌘K |
 | Close thread (asks while something runs); its pane stays empty, ⌘W again closes it | ⌘W |
 | Reopen the last closed pane or thread | ⇧⌘T |
 | Jump to card 1–9 (hold ⌘ to see the numbers; marked cards skipped) | ⌘1 … ⌘9 |
@@ -87,7 +97,9 @@ Every version merged to `main` publishes a DMG on [Releases](https://github.com/
 | Arrange as one / two / three / four panes | ⌃⌘1 / ⌃⌘2 / ⌃⌘3 / ⌃⌘4 |
 | Terminal text bigger / smaller / actual size | ⌘+ / ⌘− / ⌘0 |
 | This pane's text bigger / smaller / like the others | ⌥⌘+ / ⌥⌘− / ⌥⌘0 |
-| All shortcuts | ⌘/ |
+| Open the dog's panel, from anywhere | ⌃⌥D |
+| Dogbar Settings (accounts, folders, what the dog shows) | ⌘, |
+| All shortcuts, plus your own lists for any app and the dog's keys | ⌘/ |
 
 Shortcuts work while a terminal has focus. In agent prompts, Shift+Return inserts a new line.
 
@@ -109,6 +121,7 @@ flowchart LR
 - Every status change, from a hook or from the terminal, goes through one path into `ThreadStore`.
 - No tmux, no multiplexer: threads persist through each CLI's own resume. On relaunch an agent thread runs `claude --resume <id>` or `codex resume <id>` at its first prompt; any other last command waits at the prompt for you to press Return.
 - Shoji never types into a terminal on its own.
+- Dogbar is a second app inside Shoji.app, so it outlives Shoji's ⌘Q. It is the only part that goes online (GitHub's and Linear's APIs, with your tokens) or reads your calendar, and it shares the memo and your shortcut lists with Shoji through two files in Shoji's support folder.
 
 ## Development
 
@@ -120,18 +133,15 @@ open build/Build/Products/Debug/Shoji.app
 
 The Xcode project is generated from `project.yml` and not committed. `-skipPackagePluginValidation` is needed because SwiftTerm runs a build-tool plugin; in Xcode, choose **Trust & Enable** once instead. CI runs the tests on every pull request and posts the results as a comment.
 
-[AGENTS.md](AGENTS.md) is the contributor guide for people and coding agents alike: layout, conventions and the invariants that keep Shoji safe around your CLIs. [PLAN.md](PLAN.md) holds the current state, gotchas and decisions.
+[AGENTS.md](AGENTS.md) is the contributor guide for people and coding agents alike: layout, conventions and the invariants that keep Shoji safe around your CLIs. [PLAN.md](PLAN.md) holds the current state, rules and gotchas; [docs/dogbar.md](docs/dogbar.md) covers Dogbar.
 
 ## Roadmap
 
-- **Now (v0.10):** moon and mountain cards with their own number keys, pane layouts on ⌃⌘1–4
-- **Next:** whatever the next wish is
-
-The live list is in [PLAN.md](PLAN.md#tasks).
+v0.12 brings Dogbar into Shoji. What's next lives in [PLAN.md](PLAN.md#tasks).
 
 ## About the name
 
-Shoji (障子) are the paper sliding panels of a Japanese room: they let the light through and keep things quietly apart. **Hachi no Shoji** means *Hachi's shoji*. Hachi, an Akita, rests behind the panels and only peeks out when one of your threads needs you.
+Shoji (障子) are the paper sliding panels of a Japanese room: they let the light through and keep things quietly apart. **Hachi no Shoji** means *Hachi's shoji*. Hachi, an Akita, rests behind the panels and only peeks out when one of your threads needs you; the dog in the menu bar keeps watch outside.
 
 ## Acknowledgements
 

@@ -1,0 +1,51 @@
+import Foundation
+
+// The user's own setup, from Dogbar's defaults: nothing built in, unset leaves its part empty. Outside main.swift,
+// whose top-level names are main-actor isolated, since fetches read these off the main thread.
+
+func setting(_ key: String) -> String { UserDefaults.standard.string(forKey: key)?.trimmingCharacters(in: .whitespaces) ?? "" }
+
+func path(_ key: String) -> String {
+    let value = setting(key)
+    return value.isEmpty ? "" : (value as NSString).expandingTildeInPath
+}
+
+/// `owner:` qualifiers OR together; none means all the token can see.
+var owners: [String] { UserDefaults.standard.stringArray(forKey: "githubOwners") ?? [] }
+/// Left off the PR chips.
+var primaryRepo: String { setting("primaryRepo") }
+var team: String { setting("githubTeam") }
+var linearInboxURL: String? { setting("linearWorkspace").isEmpty ? nil : "https://linear.app/\(setting("linearWorkspace"))/inbox" }
+var worktreesDir: String { path("worktreesFolder") }
+/// The first two show.
+var watchedClones: [String] { (UserDefaults.standard.stringArray(forKey: "watchedClones") ?? []).map { ($0 as NSString).expandingTildeInPath } }
+
+/// `review-requested:@me` matches team requests too; the negation keeps Me and Team apart.
+var queries: [(String, String)] {
+    let base = (["is:pr is:open archived:false"] + owners.map { "owner:\($0)" }).joined(separator: " ")
+    let team = team
+    return [
+        ("Me", "\(base) review-requested:@me" + (team.isEmpty ? "" : " -team-review-requested:\(team)")),
+        ("Team", team.isEmpty ? "" : "\(base) team-review-requested:\(team)"),
+        ("Own", "\(base) author:@me"),
+    ]
+}
+
+/// On unless switched off in Settings.
+enum Part: String, CaseIterable {
+    case github, linear, calendar, worktrees, memo, branches
+
+    var title: String {
+        switch self {
+        case .github: "GitHub review queue"
+        case .linear: "Linear inbox and assigned work"
+        case .calendar: "Next meeting and countdown"
+        case .worktrees: "Worktrees"
+        case .memo: "Memo"
+        case .branches: "Clone branches"
+        }
+    }
+
+    var key: String { "show" + rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
+    var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+}

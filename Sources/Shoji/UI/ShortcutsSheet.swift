@@ -3,24 +3,36 @@ import SwiftUI
 struct ShortcutsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(TextZoom.storageKey) private var textZoom = 1.0
+    /// The user's lists (keys.txt), shown after Shoji's keys with the dog's.
+    @State private var personalKeys = PersonalKeys.load()
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
             header
             HStack(alignment: .top, spacing: 36) {
+                // Shoji's columns keep their width; the lists on the right get the rest.
                 ForEach(ShortcutSection.columns.indices, id: \.self) { column in
                     VStack(alignment: .leading, spacing: 22) {
                         ForEach(ShortcutSection.columns[column]) { section in
                             SectionView(section: section)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .top)
+                    .frame(width: 344, alignment: .top)
                 }
+                VStack(alignment: .leading, spacing: 22) {
+                    ForEach(Array((personalKeys.groups + [DogbarKeys.panel]).enumerated()), id: \.offset) { KeyGroupView(group: $0.element) }
+                    if personalKeys.hidden > 0 {
+                        Text("\(personalKeys.hidden) more in your lists")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.white.opacity(0.5))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .top)
             }
             footer
         }
         .padding(28)
-        .frame(width: 780)
+        .frame(width: 1180)
         .foregroundStyle(Palette.text)
         .preferredColorScheme(.dark)
     }
@@ -35,7 +47,7 @@ struct ShortcutsSheet: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Keyboard Shortcuts")
                     .font(.system(size: 20, weight: .semibold))
-                Text("They work everywhere in Shoji, even while a terminal has focus.")
+                Text("Shoji's work everywhere in it, even while a terminal has focus. On the right: your own lists and the dog's.")
                     .font(.system(size: 13))
                     .foregroundStyle(.white.opacity(0.6))
             }
@@ -56,6 +68,11 @@ struct ShortcutsSheet: View {
             KeyCap(label: "⌘")
             KeyCap(label: "/")
             Text("to open this anytime")
+            Text("·")
+            Button("Edit your lists") { PersonalKeys.edit() }
+                .buttonStyle(.plain)
+                .underline()
+                .help("Shortcuts for any app, in keys.txt; the dog's Keys module shows them too")
         }
         .font(.system(size: 12))
         .foregroundStyle(.white.opacity(0.5))
@@ -89,6 +106,38 @@ private struct SectionView: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
+                }
+            }
+        }
+    }
+}
+
+/// Caps are free text here ("fn⌃F3", "C 1–9"), so each is one cap.
+private struct KeyGroupView: View {
+    let group: KeyGroup
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(group.title.uppercased(), systemImage: group == DogbarKeys.panel ? "pawprint" : "person.crop.square")
+                .font(.system(size: 11, weight: .bold))
+                .tracking(1.2)
+                .foregroundStyle(.white.opacity(0.55))
+            // Two to a row, as in the dog's Keys module, so the column stays as short as the others.
+            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 8) {
+                ForEach(Array(stride(from: 0, to: group.keys.count, by: 2)), id: \.self) { row in
+                    GridRow {
+                        ForEach(row..<min(row + 2, group.keys.count), id: \.self) { index in
+                            HStack(spacing: 8) {
+                                KeyCap(label: group.keys[index].caps)
+                                Text(group.keys[index].label)
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(.white.opacity(0.88))
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityElement(children: .combine)
+                        }
+                    }
                 }
             }
         }

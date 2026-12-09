@@ -1,19 +1,17 @@
 # README images
 
-`shoji.png` is the app screenshot at the top of the README; `icon.png` is the app icon, rendered with `ictool`.
+- `icon.png`: the app icon, rendered with `ictool`.
+- `shoji.png`: the hero, the Shoji window with Dogbar's panel open from the menu bar.
+- `dogbar.png`: the menu bar dog and its panel.
 
-## Retaking the screenshot
+All are made from invented threads and data, never real ones: names, folders, prompts, PRs and the machine's hostname would end up on GitHub.
 
-Never shoot real threads: their names, folders, prompts and the machine's hostname would end up on GitHub. Run a separate Shoji Debug with an invented home instead.
+## Retaking the screenshots
 
-1. **Demo home.** Build Debug, then make a home under `build/`, which git ignores: `build/demo-home`. Keep the path short; the hook socket path must stay under 104 characters, or Shoji runs without hooks. In it, write `Library/Application Support/Shoji-Debug/threads.json` (schema 1, invented threads whose `~/…` folders exist under the demo home, and a `layout.root` split tree; see PLAN › `threads.json`) and `zdot/.zshrc`.
-2. **Scenes instead of sessions.** The `.zshrc` prints `$ZDOTDIR/scenes/$SHOJI_THREAD_ID.ans` with `cat`, then runs `sleep 86400`, so no real prompt or agent ever shows. A scene starts with what Shoji reads from a shell: `ESC ]1337;ShojiEvent=cmd;<command> BEL` (the card's tag and agent) and, for an agent, a title `ESC ]0;✳ <topic> BEL` (the card's name). Then comes ANSI text (a Claude Code transcript, server logs), and `ESC [?25l` hides the cursor. Size it to the panes: about 90 columns for a wide pane.
-3. **Launch apart from the real Debug app:** `open -n -a build/Build/Products/Debug/Shoji.app --env CFFIXED_USER_HOME=$D --env HOME=$D --env ZDOTDIR=$D/zdot --args -notifyWhenAway '<false/>'`, with `D` the demo home's absolute path. `CFFIXED_USER_HOME` gives it its own support folder, threads and socket. The argument keeps notifications quiet without changing saved settings.
-4. **Statuses through hooks.** Pipe hook JSON into `scripts/shoji-hook` with `SHOJI_SOCKET` set to the demo socket and `SHOJI_THREAD_ID` to the thread:
-   - `{"hook_event_name":"UserPromptSubmit","session_id":"demo"}` makes it working;
-   - `{"hook_event_name":"Notification","notification_type":"permission_prompt","message":"…"}` makes it need you;
-   - `{"hook_event_name":"Stop"}` makes it done, and unseen while its pane isn't focused.
+Build Debug first. The tools in `tools/` do the rest; `screencapture` needs Screen Recording for your terminal.
 
-   Space them a minute or two apart so the cards show different elapsed times.
-5. **Shoot the window** with ⌘⇧4, then Space, then a click on the window. That keeps the shadow, which suits both GitHub themes. Don't click inside first: focusing a pane changes the states.
-6. **Clean up.** Quit the demo with `kill <pid>`; `tell application id …` may pick your other Debug app. Then delete `build/demo-home`.
+1. **Demo home:** `python3 docs/images/tools/setup.py build/dh` writes invented threads, a split layout and terminal scenes under `build/dh` (git ignores `build/`; keep the path short, as the hook socket path must stay under 104 characters). Each thread's `.zshrc` prints its scene (`zdot/scenes/<thread id>.ans`) and sleeps, so no real prompt or agent shows. A scene starts with what Shoji reads from a shell: `ESC ]1337;ShojiEvent=cmd;<command> BEL` (the card's tag and agent) and, for an agent, a title `ESC ]0;✳ <topic> BEL` (the card's name).
+2. **Shoji:** `docs/images/tools/run.sh` launches a separate Shoji Debug in that home (`CFFIXED_USER_HOME` gives it its own support folder, threads and socket), drives the cards through hooks a minute or two apart so they show different elapsed times, and captures the window, shadow included, to `build/shoji-raw.png`.
+3. **The dog:** set its setup in the demo home (`CFFIXED_USER_HOME=build/dh HOME=build/dh defaults write dev.dogbar.debug primaryRepo acme-web`, likewise `worktreesFolder`), then launch the Debug dog with `open -n -g <Debug Shoji.app>/Contents/Library/LoginItems/Dogbar.app --env CFFIXED_USER_HOME=… --env HOME=… --env DOGBAR_DEMO_ICON=build/dogicon.png --args --demo`. `--demo` fills the panel with invented data and opens it at the screen's top right; `DOGBAR_DEMO_ICON` saves the menu bar icon at 4×. Capture the panel with `screencapture -x -o -l <window id>` to `build/dogpanel.png`.
+4. **Compose:** `swift docs/images/tools/compose.swift build/shoji-raw.png build/dogpanel.png build/dogicon.png docs/images/shoji.png` lays the window on a soft background under a menu bar with the dog, its panel hanging below; add `--dog-only` (with the same inputs) for `dogbar.png`.
+5. **Clean up:** `kill` the demo apps by pid (`tell application id …` may pick your other Debug app), then delete `build/dh`.

@@ -25,6 +25,7 @@ targets:
     platform: macOS
     sources:
       - path: Sources/Shoji
+      - path: Sources/Shared
       - path: scripts/shoji-hook
         buildPhase: resources
       - path: scripts/shoji.zsh
@@ -33,10 +34,15 @@ targets:
         buildPhase: resources
     dependencies:
       - package: SwiftTerm
+      - target: Dogbar
+        embed: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Library/LoginItems
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fi.yan.shoji
-        MARKETING_VERSION: "0.11.0"
+        MARKETING_VERSION: "0.12.0"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         # Merged with the generated keys; holds what has no INFOPLIST_KEY_ setting (the card drag type).
@@ -52,6 +58,29 @@ targets:
         Debug:
           PRODUCT_BUNDLE_IDENTIFIER: fi.yan.shoji.debug
           INFOPLIST_KEY_CFBundleDisplayName: Shoji Debug
+
+  # The menu bar dog: its own process inside Shoji.app, so it outlives Shoji's ⌘Q.
+  Dogbar:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/Dogbar
+      - path: Sources/Shared
+    settings:
+      base:
+        # dogbar's identity before it joined Shoji, so its defaults (editor, browser, countdown) carry over.
+        PRODUCT_BUNDLE_IDENTIFIER: dev.dogbar
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Dogbar
+        INFOPLIST_KEY_LSUIElement: YES
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Dogbar shows your next meeting and how long until it starts.
+        INFOPLIST_KEY_NSAppleEventsUsageDescription: Dogbar asks Finder for a new window when you press F.
+        ENABLE_APP_SANDBOX: NO
+        SKIP_INSTALL: YES
+      configs:
+        Debug:
+          PRODUCT_BUNDLE_IDENTIFIER: dev.dogbar.debug
+          INFOPLIST_KEY_CFBundleDisplayName: Dogbar Debug
 
   ShojiTests:
     type: bundle.unit-test

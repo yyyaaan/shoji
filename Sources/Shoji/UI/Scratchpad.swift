@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// One plain-text note (⇧⌘K) in a temporary window; only its text is kept, in `scratchpad.txt`.
+/// One plain-text note (⇧⌘K) in a temporary window; only its text is kept, in `memo.md`, shared with the dog's Memo.
 @MainActor @Observable
 final class Scratchpad {
     var text: String {
@@ -17,6 +17,7 @@ final class Scratchpad {
     @ObservationIgnored private var pendingSave: Task<Void, Never>?
     /// What the file holds, so an unread or unchanged note is never written over.
     @ObservationIgnored private var savedText: String
+    @ObservationIgnored private var watcher: DispatchSourceFileSystemObject?
 
     init(fileURL: URL?, saveDelay: Duration = .milliseconds(500)) {
         self.fileURL = fileURL
@@ -27,7 +28,30 @@ final class Scratchpad {
     }
 
     func toggle() {
-        if !isOpen { isOpen = true } else if isKey { close() } else { focusRequest += 1 }
+        if !isOpen {
+            reloadIfChanged()
+            isOpen = true
+        } else if isKey { close() } else { focusRequest += 1 }
+    }
+
+    /// Atomic saves replace the file (a new inode), so its folder is watched.
+    func watch() {
+        guard watcher == nil, let folder = fileURL?.deletingLastPathComponent() else { return }
+        let descriptor = open(folder.path(percentEncoded: false), O_EVTONLY)
+        guard descriptor >= 0 else { return }
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: descriptor, eventMask: .write, queue: .main)
+        source.setEventHandler { [weak self] in MainActor.assumeIsolated { self?.reloadIfChanged() } }
+        source.setCancelHandler { Darwin.close(descriptor) }
+        source.resume()
+        watcher = source
+    }
+
+    /// Takes the file's text when the dog changed it; typing here not yet saved wins.
+    func reloadIfChanged() {
+        guard let fileURL, text == savedText,
+              let disk = try? String(contentsOf: fileURL, encoding: .utf8), disk != savedText else { return }
+        savedText = disk
+        text = disk
     }
 
     func close() {
