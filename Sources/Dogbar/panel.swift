@@ -71,6 +71,7 @@ final class Store: ObservableObject {
                     self.linear = status
                     self.linearError = error
                     self.linearConnected = status != nil || error != nil
+                    self.onChange()
                 }
             }
         } else {

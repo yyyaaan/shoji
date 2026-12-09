@@ -16,12 +16,15 @@ enum DogbarHelper {
         let installed = (try? bundleURL.appending(path: "Contents/MacOS/Dogbar").resourceValues(forKeys: [.attributeModificationDateKey]))?.attributeModificationDate
         let running = NSRunningApplication.runningApplications(withBundleIdentifier: dogID)
         let stale = running.first { dog in
-            guard let installed, let launched = dog.launchDate else { return false }
-            return launched < installed.addingTimeInterval(-5)
+            guard let installed, let started = started(dog) else { return false }
+            return started < installed.addingTimeInterval(-5)
         }
         if let stale {
-            NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { note in
+            let center = NSWorkspace.shared.notificationCenter
+            let once = Once()
+            once.observer = center.addObserver(forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { note in
                 guard (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier == stale.processIdentifier else { return }
+                if let observer = once.observer { center.removeObserver(observer) }
                 MainActor.assumeIsolated { launch() }
             }
             stale.terminate()
@@ -29,6 +32,20 @@ enum DogbarHelper {
             launch()
         }
         #endif
+    }
+
+    /// `launchDate` is nil for a dog launchd started (not through Launch Services), so the process's own start time.
+    private static func started(_ dog: NSRunningApplication) -> Date? {
+        if let date = dog.launchDate { return date }
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard proc_pidinfo(dog.processIdentifier, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(info.pbi_start_tvsec))
+    }
+
+    /// Holds a one-shot observer so it can remove itself.
+    private final class Once: @unchecked Sendable {
+        var observer: (any NSObjectProtocol)?
     }
 
     private static func launch() {

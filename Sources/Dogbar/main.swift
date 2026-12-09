@@ -686,7 +686,9 @@ final class DogBar: NSObject, NSApplicationDelegate {
     }
 
     private func render() {
-        if settingsWindow?.isVisible == true { settings.fetchErrors = (store.error, store.linearError) }
+        if settingsWindow?.isVisible == true, settings.fetchErrors.github != store.error || settings.fetchErrors.linear != store.linearError {
+            settings.fetchErrors = (store.error, store.linearError)
+        }
         let counts = store.counts
         guard let button = statusItem.button else { return }
         button.imagePosition = .imageOnly

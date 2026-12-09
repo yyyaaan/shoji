@@ -6,7 +6,7 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 
 - **Released:** v0.11.0: the floating windows (quick terminal, scratchpad, mdv reader); the user's checks are under Now.
 - **In progress (`dogbar-helper`, v0.12.0):** Dogbar, the menu bar dog, joins Shoji as its own process in Shoji.app, with Dogbar Settings (⌘,), one memo with the scratchpad, and shortcut lists in ⌘/. Ready for review.
-- **Next up:** the user's checks under Now, then merge.
+- **Next up:** merging publishes v0.12.0 and its DMG (release.yml), the first with the dog nested inside, so these checks under Now gate the merge: ⌘, from a full-screen Shoji, the memo's editing keys and a wrong token, the `--install` path with the memo migration, and the DMG (a locally built ad-hoc DMG with a quarantine attribute, or the version bump moved to its own PR). The rest can follow.
 - **Blockers:** none.
 
 ## Tasks
