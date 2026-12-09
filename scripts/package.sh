@@ -52,7 +52,11 @@ if [ -n "$INSTALL" ]; then
 </dict></plist>
 PLIST
   # Right after a bootout, launchd can still be tearing the old job down and refuse with an I/O error.
-  for _ in 1 2 3 4 5; do launchctl bootstrap "gui/$(id -u)" "$AGENT" 2>/dev/null && break; sleep 1; done
+  for try in 1 2 3 4 5; do
+    launchctl bootstrap "gui/$(id -u)" "$AGENT" 2>/dev/null && break
+    [ "$try" = 5 ] && echo "Dogbar's LaunchAgent didn't start; run: launchctl bootstrap gui/$(id -u) $AGENT" >&2
+    sleep 1
+  done
   rm -rf "$APP" "$APP.dSYM" "$STAGE" build/Shoji-*.dmg
   if pgrep -qf "$PWD/$DEBUG_APP/"; then
     echo "Shoji Debug is running, so its build stays." >&2

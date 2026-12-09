@@ -33,11 +33,11 @@ Shoji is deliberately not an editor, a diff viewer or an agent client. It never 
 - **The Hub.** ⇧⌘H, or the lantern at the top right, swaps the panes for a card per thread, in your shelf's order: what it's waiting on or just did, its folder and git branch, its last lines, and one click into it. Esc goes back.
 - **Panes that stay out of the way.** Split any pane in any direction (⌘D, ⇧⌘D, its header's menu, or drop a card on its edge) and drag the gaps to resize. Click a card to go to its thread; ⌥-click brings it to your pane, and dropping a card, or picking it from the chevron beside a pane's name, puts it exactly there. Other panes never change behind your back, so a dev server's log stays put. Closing a thread leaves its pane empty, with a short list to pick the next one from; ⌘W again closes the pane. Closed something by accident? ⇧⌘T brings it back, the agent resumed. Files dropped on a terminal paste their paths, so a screenshot reaches Claude Code.
 - **Beside your editor.** Put Shoji in Split View next to a full-screen Zed or Chrome and drag the divider narrow: it turns compact, one column of one or two terminals, each picking its thread from a dropdown. It starts from the right-hand side of your layout; widen it and your full layout is back.
-- **Keyboard first.** ⌘K (or the bamboo at the top right) pops up a quick terminal in your thread's folder, in a window that stays while you work in the panes; ⇧⌘K keeps a plain-text scratchpad; ⌃Tab flips back to the thread you were just in, like ⌘Tab; ⌘J finds the next agent waiting on you. Hold ⌘ to see each card's key: 1–9 for ⌘1–9, ⌥1–⌥9 on moon cards, and ⌘/ for every shortcut.
+- **Keyboard first.** ⌘K (or the bamboo at the top right) pops up a quick terminal in your thread's folder, in a window that stays while you work in the panes; ⇧⌘K keeps a plain-text scratchpad, the same note as the dog's Memo; ⌃Tab flips back to the thread you were just in, like ⌘Tab; ⌘J finds the next agent waiting on you. Hold ⌘ to see each card's key: 1–9 for ⌘1–9, ⌥1–⌥9 on moon cards, and ⌘/ for every shortcut.
 - **Sizes your way.** ⌘+ and ⌘− size the terminal text, View › Interface Size the chrome, and ⌥⌘+ / ⌥⌘− keep one pane bigger or smaller than the rest.
 - **Real terminals, native chrome.** SwiftTerm with Metal, your login shell's environment, 10,000 lines of scrollback. Liquid Glass on the chrome; terminals sit on a dark background that lets a little of the window's light through, never blurred.
 - **Agents in containers too.** Run `claude` or `codex` in a devcontainer (`devcontainer exec`, `docker exec`) from a thread and its card still shows working, needs you and done. The Threads menu copies the hooks to add in the container: Claude Code's into the project's `.claude/settings.local.json` (or the container's `~/.claude/settings.json`), merged with any hooks already there; Codex's as a line at the top of the container's `~/.codex/config.toml`, trusted once in `/hooks`. On the Mac they do nothing.
-- **Dogbar in the menu bar.** A sitting dog whose collar tells your GitHub review queue, with Linear counts, your next meeting and your worktrees one click (or ⌃⌥D) away. It keeps running when Shoji quits (and starts at login when installed with `scripts/package.sh --install`); its Quit quits both. Your accounts and folders are settings, never built in. Tokens come from your keychain; see [docs/dogbar.md](docs/dogbar.md).
+- **Dogbar in the menu bar.** A sitting dog whose collar tells your GitHub review queue, with Linear counts, your next meeting and your worktrees one click (or ⌃⌥D) away. It keeps running when Shoji quits (and starts at login when installed with `scripts/package.sh --install`); its Quit quits both. Its accounts, folders and parts are in Dogbar Settings (⌘,), with nothing built in; anything not connected leaves its place empty. Tokens come from your keychain; see [docs/dogbar.md](docs/dogbar.md).
 - **Status from the CLI itself.** Claude Code and Codex report through their own hooks, added per launch, so `~/.claude` and `~/.codex` are never touched. Shoji never scrapes terminal output.
 
 > [!NOTE]
@@ -72,7 +72,7 @@ Every version merged to `main` publishes a DMG on [Releases](https://github.com/
 |---|---|
 | New thread (next to the current card) | ⌘N |
 | Quick terminal in this folder (closing keeps a running command as a thread) | ⌘K |
-| Scratchpad (plain text, kept) | ⇧⌘K |
+| Scratchpad (plain text, kept; the dog's Memo too) | ⇧⌘K |
 | Close thread (asks while something runs); its pane stays empty, ⌘W again closes it | ⌘W |
 | Reopen the last closed pane or thread | ⇧⌘T |
 | Jump to card 1–9 (hold ⌘ to see the numbers; marked cards skipped) | ⌘1 … ⌘9 |
@@ -88,7 +88,8 @@ Every version merged to `main` publishes a DMG on [Releases](https://github.com/
 | Arrange as one / two / three / four panes | ⌃⌘1 / ⌃⌘2 / ⌃⌘3 / ⌃⌘4 |
 | Terminal text bigger / smaller / actual size | ⌘+ / ⌘− / ⌘0 |
 | This pane's text bigger / smaller / like the others | ⌥⌘+ / ⌥⌘− / ⌥⌘0 |
-| All shortcuts | ⌘/ |
+| Dogbar Settings (accounts, folders, what the menu bar dog shows) | ⌘, |
+| All shortcuts, plus your own lists for any app and the dog's keys | ⌘/ |
 
 Shortcuts work while a terminal has focus. In agent prompts, Shift+Return inserts a new line.
 
@@ -125,7 +126,7 @@ The Xcode project is generated from `project.yml` and not committed. `-skipPacka
 
 ## Roadmap
 
-- **Now (v0.10):** moon and mountain cards with their own number keys, pane layouts on ⌃⌘1–4
+- **Now (v0.12):** Dogbar, the menu bar dog, joins Shoji: its own Settings, one memo with the scratchpad, your shortcut lists in ⌘/
 - **Next:** whatever the next wish is
 
 The live list is in [PLAN.md](PLAN.md#tasks).

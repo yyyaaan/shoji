@@ -8,7 +8,7 @@ let refreshInterval: TimeInterval = 300
 let menuOpenMinAge: TimeInterval = 30
 let perQueryLimit = 30
 let iconSize: CGFloat = 20
-/// Global shortcut that toggles the panel: ⌃⌥D, "D for dog". Shown in the panel footer as a reminder.
+/// ⌃⌥D, "D for dog".
 let hotKeyCode = UInt32(kVK_ANSI_D), hotKeyModifiers = UInt32(controlKey | optionKey)
 let collarTeam = NSColor(red: 0.20, green: 0.80, blue: 0.25, alpha: 1)
 let collarMine = NSColor(red: 1.00, green: 0.70, blue: 0.05, alpha: 1)
@@ -22,8 +22,6 @@ struct PR {
     var chipText: String {
         shortName.lowercased() == primaryRepo ? "\(number)" : "\(shortName) \(number)"
     }
-    /// Review state is carried by the chip's fill colour rather than a tick appended to its text.
-    /// Only meaningful on your own PRs, so the menu applies it to the `Own` section alone.
     var approvalFill: NSColor? {
         switch reviewDecision {
         case "APPROVED": return .systemGreen
@@ -40,7 +38,7 @@ struct PR {
     }
 }
 
-/// The artwork from `dogasset.swift`, decoded once into a known RGBA8 buffer we can walk byte by byte.
+/// `dogasset.swift` decoded once into RGBA8, to walk byte by byte.
 nonisolated(unsafe) let dogMaster: NSBitmapImageRep? = {
     guard let data = Data(base64Encoded: dogPNGBase64), let image = NSImage(data: data) else { return nil }
     let side = 256
@@ -56,8 +54,7 @@ nonisolated(unsafe) let dogMaster: NSBitmapImageRep? = {
     image.draw(in: NSRect(x: 0, y: 0, width: side, height: side))
     NSGraphicsContext.restoreGraphicsState()
 
-    // Crop the transparent margin so the dog fills the icon height. Artwork usually arrives with a
-    // generous border, and without this the dog itself is only ~70% of `iconSize` and reads small.
+    // Cropped to the drawing, or the dog fills only ~70% of the icon height.
     var minX = side, minY = side, maxX = -1, maxY = -1
     for y in 0..<side {
         for x in 0..<side where d[(y * side + x) * 4 + 3] > 25 {
@@ -71,10 +68,8 @@ nonisolated(unsafe) let dogMaster: NSBitmapImageRep? = {
     return crop
 }()
 
-/// Recolours the line art. The black outline becomes `body` with its darkness as opacity, which drops
-/// the pale halo baked into the source. The collar is the only saturated region in the artwork, so
-/// saturation alone identifies it — that is why one master image can serve every state. The result
-/// cannot be a template image (a template is single-colour), so `body` is chosen per appearance.
+/// The outline becomes `body`, its darkness as opacity, which drops the source's pale halo. The collar is the only
+/// saturated region, so one image serves every state; it can't be a template, having two colours.
 func dogImage(body: NSColor, collar: NSColor) -> NSImage? {
     guard let source = dogMaster, let src = source.bitmapData else { return nil }
     let w = source.pixelsWide, h = source.pixelsHigh
@@ -105,13 +100,11 @@ func dogImage(body: NSColor, collar: NSColor) -> NSImage? {
         dst[i + 3] = UInt8(min(alpha, 1) * 255)
     }
 
-    // Height is fixed by the menu bar; width follows the trimmed artwork's own aspect ratio.
     let size = NSSize(width: iconSize * CGFloat(w) / CGFloat(h), height: iconSize)
     let image = NSImage(size: size)
     image.addRepresentation(out)
     image.size = size
-    // Leaned forward, towards where it looks, with the feet kept on the ground: a shear rather than a rotation,
-    // which would have to shrink the dog to fit the menu bar's height.
+    // A shear rather than a rotation, which would shrink the dog to fit the menu bar.
     let lean: CGFloat = 0.18
     return NSImage(size: NSSize(width: size.width + lean * size.height, height: size.height), flipped: false) { _ in
         let shear = NSAffineTransform()
@@ -157,8 +150,7 @@ func shell(_ path: String, _ args: [String]) -> String? {
     return (out?.isEmpty ?? true) ? nil : out
 }
 
-/// Tokens come only from the keychain: generic passwords with service `dogbar`, account `github` or `linear`.
-/// Read through `/usr/bin/security`, which created them, so the default ACL lets it read without a prompt.
+/// Read with `/usr/bin/security`, which made the items, so the default ACL allows it without a prompt.
 func keychainToken(_ account: String) -> String? {
     shell("/usr/bin/security", ["find-generic-password", "-s", "dogbar", "-a", account, "-w"])
 }
@@ -174,10 +166,11 @@ func graphQLString(_ s: String) -> String {
 }
 
 func fetchPRs(_ completion: @escaping @Sendable ([[PR]]?, String?) -> Void) {
-    guard let token = githubToken() else { return completion(nil, "No GitHub token") }
+    // No token is "not connected", not an error.
+    guard let token = githubToken() else { return completion(nil, nil) }
 
     let queries = queries
-    // An empty query (no team) is left out; its group comes back empty.
+    // No team, no Team query.
     let body = "query {" + queries.enumerated().filter { !$0.element.1.isEmpty }.map {
         """
         q\($0.offset): search(type: ISSUE, query: \(graphQLString($0.element.1)), first: \(perQueryLimit)) {
@@ -220,15 +213,12 @@ func fetchPRs(_ completion: @escaping @Sendable ([[PR]]?, String?) -> Void) {
     }.resume()
 }
 
-// MARK: - Linear
-
-/// What dogbar shows from Linear: inbox pressure and assigned workload. One request, five numbers.
 // MARK: - Worktrees
 
 struct Worktree {
     let repo: String, branch: String, path: String
 
-    /// Linear branch names start with the issue key, e.g. `dev-5311-mobile-note`; its number becomes the chip.
+    /// Linear branch names lead with the issue key (`eng-1234-…`), whose number becomes the chip.
     private var key: (id: String, rest: String)? {
         guard let m = branch.firstMatch(of: #/^[a-z]+-(\d+)-(.+)$/#) else { return nil }
         return (String(m.1), String(m.2).replacingOccurrences(of: "-", with: " "))
@@ -244,8 +234,7 @@ struct Worktree {
     }
 }
 
-/// A worktree folder holds a `.git` file pointing back at its hub. Branches with a slash (`fix/waf-…`)
-/// nest a level deeper, so folders are descended until one has `.git`.
+/// A worktree holds a `.git` file; a branch with a slash nests a level deeper.
 func listWorktrees() -> [Worktree] {
     let fm = FileManager.default
     func branches(_ dir: String, _ prefix: String, _ depth: Int) -> [String] {
@@ -265,15 +254,14 @@ func listWorktrees() -> [Worktree] {
         branches("\(worktreesDir)/\(repo)", "", 3)
             .map { Worktree(repo: repo, branch: $0, path: "\(worktreesDir)/\(repo)/\($0)") }
     }
-    // Newest first. The `.git` file is written once when the worktree is made, so its birth time is the creation time.
+    // A `.git` file's birth time is when its worktree was made.
     let created = { (tree: Worktree) in
         (try? fm.attributesOfItem(atPath: "\(tree.path)/.git"))?[.creationDate] as? Date ?? .distantPast
     }
     return trees.sorted { created($0) > created($1) }
 }
 
-/// Read straight from `HEAD`, no git process: the branch name, a short hash when detached, nil when the folder is
-/// not a clone. A linked worktree's `.git` is a file pointing at its real git directory.
+/// From `HEAD`, no git process: a short hash when detached, nil when not a clone.
 func checkedOutBranch(_ path: String) -> String? {
     var gitDir = path + "/.git"
     if let pointer = try? String(contentsOfFile: gitDir, encoding: .utf8), pointer.hasPrefix("gitdir: ") {
@@ -284,8 +272,7 @@ func checkedOutBranch(_ path: String) -> String? {
     return head.hasPrefix("ref: refs/heads/") ? String(head.dropFirst(16)) : String(head.prefix(7))
 }
 
-/// Commits ahead of and behind the upstream, as of the clone's last fetch; nil without an upstream. Unlike the
-/// branch name this needs git itself, so the panel asks for it off the main thread.
+/// Unlike the branch, this needs git itself, so it runs off the main thread.
 func aheadBehind(_ path: String) -> (ahead: Int, behind: Int)? {
     guard let out = shell("/usr/bin/git", ["-C", path, "rev-list", "--left-right", "--count", "HEAD...@{upstream}"])
     else { return nil }
@@ -311,8 +298,7 @@ enum Editor: String, CaseIterable {
             : ["/opt/homebrew/bin/zed", "/usr/local/bin/zed"]
     }
     var app: String { self == .code ? "Visual Studio Code" : "Zed" }
-    /// `-n` asks for a new window instead of joining the frontmost one. A bare `zed <dir>` follows Zed's own
-    /// `cli_default_open_behavior`, set to add the folder to the current window's threads sidebar.
+    /// `-n` opens a new window; a bare `zed <dir>` follows Zed's `cli_default_open_behavior`.
     var flags: [String] { self == .zedThread ? [] : ["-n"] }
 
     static var current: Editor {
@@ -354,34 +340,32 @@ enum Browser: String, CaseIterable {
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "browser") }
     }
 
-    /// An uninstalled choice falls back to the system default rather than failing silently.
+    /// An uninstalled choice falls back to the system default.
     func open(_ url: URL) {
         guard let app = appURL else { NSWorkspace.shared.open(url); return }
         NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
     }
 }
 
-// MARK: - Chrome profiles
+// MARK: - Memo
 
-/// macOS guards Chrome's data folder from other apps, and a self-built binary would be re-prompted after every
-/// rebuild, so dogbar never reads it. `sync-chrome-profiles`, run once in a terminal, copies just the profile
-/// names here as `<profile directory>\t<name>` lines.
-/// The memo is one plain Markdown file, so it can also be opened, grepped or backed up like any other.
-let memoPath = ("~/.config/dogbar/memo.md" as NSString).expandingTildeInPath
-
-func loadMemo() -> String { (try? String(contentsOfFile: memoPath, encoding: .utf8)) ?? "" }
+/// Shared with Shoji's scratchpad.
+func loadMemo() -> String { (try? String(contentsOf: SharedFiles.memo, encoding: .utf8)) ?? "" }
 
 func saveMemo(_ text: String) {
-    try? FileManager.default.createDirectory(atPath: (memoPath as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
-    try? text.write(toFile: memoPath, atomically: true, encoding: .utf8)
+    try? text.write(to: SharedFiles.memo, atomically: true, encoding: .utf8)
 }
 
+// MARK: - Chrome profiles
+
+/// macOS guards Chrome's data from other apps, so `sync-chrome-profiles`, run once from a terminal, copies the
+/// profile names here as `<directory>\t<name>` lines.
 let chromeProfilesPath = ("~/.config/dogbar/chrome-profiles" as NSString).expandingTildeInPath
 
 struct ChromeProfile: Hashable {
     let directory: String, name: String
 
-    /// `-n` starts a new Chrome instance request, which Chrome hands to the running one as a window in that profile.
+    /// Chrome hands `-n` to its running instance as a window in that profile.
     func launch() {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/open")
@@ -398,15 +382,14 @@ func loadChromeProfiles() -> [ChromeProfile] {
     }
 }
 
+// MARK: - Linear
+
 struct LinearStatus {
     var unread = 0, snoozed = 0, started = 0, todo = 0, backlog = 0
 }
 
-/// `notificationsUnreadCount` is a dedicated scalar. Snoozed has no such field and `NotificationFilter`
-/// cannot filter or order by `snoozedUntilAt`, so it is counted client side from the most recently
-/// updated page — a floor rather than a guaranteed total once history is deeper than that page.
-/// Issue counts have no scalar either, but `IssueFilter` does filter server side, so the aliases below
-/// return only the matching issues and counting their ids is exact.
+/// Snoozed can't be filtered server side, so it's counted from the latest page: a floor. `IssueFilter` does filter,
+/// so the issue counts are exact.
 func fetchLinear(_ completion: @escaping @Sendable (LinearStatus?, String?) -> Void) {
     guard let token = linearToken() else { return completion(nil, nil) }
 
@@ -470,22 +453,20 @@ func fetchLinear(_ completion: @escaping @Sendable (LinearStatus?, String?) -> V
 
 // MARK: - Calendar
 
-/// EventKit sees every calendar in Calendar.app, Google ones included. macOS asks once and ties the answer to
-/// the code signature, which is why the build signs with the `dogbar` certificate: ad-hoc would reset it.
+/// Every calendar in Calendar.app, Google ones included. Access is tied to the code signature.
 nonisolated(unsafe) let calendarStore = EKEventStore()
 let meetingLookahead: TimeInterval = 24 * 3600
-/// A meeting stays "next" this long after it starts, so the reminder does not vanish just as you might be late.
+/// A meeting stays next this long after it starts, in case you're late.
 let meetingGrace: TimeInterval = 5 * 60
 
 struct Meeting {
     let title: String, start: Date
-    /// Its place among the meetings since midnight, which is what the rotating countdown counts on.
+    /// Its place among the day's meetings, which picks its countdown design.
     var ordinal = 0
 }
 
 func nextMeeting(after now: Date = Date()) -> Meeting? {
     guard EKEventStore.authorizationStatus(for: .event) == .fullAccess else { return nil }
-    // From midnight rather than now, so the meetings already past give the next one its ordinal.
     let from = min(Calendar.current.startOfDay(for: now), now - meetingGrace)
     let meetings = calendarStore.events(matching: calendarStore.predicateForEvents(withStart: from, end: now + meetingLookahead, calendars: nil))
         .filter {
@@ -497,8 +478,7 @@ func nextMeeting(after now: Date = Date()) -> Meeting? {
     return Meeting(title: meetings[index].title ?? "Untitled", start: meetings[index].startDate, ordinal: index)
 }
 
-/// "now", "25 min", "1 h 20 min", and whole hours from 5 h on, where minutes stop mattering. Rounded up below an hour so a
-/// meeting never reads as starting sooner than it does.
+/// Rounded up below an hour, so a meeting never seems sooner than it is.
 func untilText(_ date: Date, from now: Date = Date()) -> String {
     let minutes = Int((date.timeIntervalSince(now) / 60).rounded(.up))
     if minutes <= 0 { return "now" }
@@ -507,8 +487,7 @@ func untilText(_ date: Date, from now: Date = Date()) -> String {
     return "\(minutes / 60) h" + (minutes % 60 > 0 ? " \(minutes % 60) min" : "")
 }
 
-/// The countdown's stages: shown from 20 minutes out in the menu bar's ink, green from 10, amber from 2 and on
-/// through the grace minutes after the start. The meeting tile takes the same colours.
+/// From 20 minutes out: the menu bar's ink, green from 10, amber from 2 through the grace minutes.
 enum MeetingStage {
     case heads, soon, now
 
@@ -523,8 +502,7 @@ enum MeetingStage {
     var color: NSColor? { self == .heads ? nil : self == .soon ? collarTeam : collarMine }
 }
 
-/// The countdown drawn beside the dog, chosen in the footer's settings menu. Rotate hands each meeting the next
-/// design in turn, by its place in the day, so one meeting keeps its design for the whole countdown.
+/// Rotate goes by the meeting's place in the day, so a meeting keeps one design throughout.
 enum Countdown: String, CaseIterable {
     case bone, paws, ball, rotate
     var name: String { ["Filling bone", "Paw prints", "Ball", "Rotate per meeting"][Self.allCases.firstIndex(of: self)!] }
@@ -537,7 +515,6 @@ enum Countdown: String, CaseIterable {
     func image(for meeting: Meeting, ink: NSColor, now: Date = Date()) -> NSImage? {
         guard let stage = MeetingStage(meeting, now: now) else { return nil }
         let left = meeting.start.timeIntervalSince(now) / 60, color = stage.color ?? ink
-        // How far through the 20 minutes, 0 to 1.
         let progress = CGFloat(min(max((20 - left) / 20, 0), 1))
         switch self {
         case .bone: return fillingBone(progress, color)
@@ -548,8 +525,7 @@ enum Countdown: String, CaseIterable {
     }
 }
 
-/// SF Symbols has no bone, so it is drawn: a shaft with two knobs at each end, as separate shapes so overlaps
-/// never cancel out. `inset` shrinks every part, giving the inner edge of an outline.
+/// SF Symbols has no bone. Separate shapes, so overlaps never cancel out; `inset` gives an outline's inner edge.
 func boneParts(_ rect: NSRect, inset d: CGFloat) -> [NSBezierPath] {
     let h = rect.height, r = h * 0.27, shaft = h * 0.2
     var paths = [NSBezierPath(rect: NSRect(x: r, y: h / 2 - shaft + d, width: rect.width - 2 * r, height: 2 * (shaft - d)))]
@@ -561,14 +537,13 @@ func boneParts(_ rect: NSRect, inset d: CGFloat) -> [NSBezierPath] {
     return paths
 }
 
-/// Punches the drawing out of what is already there, for outlines and seams without stroking overlapping shapes.
+/// Punched out rather than stroked, so overlapping shapes leave no seams.
 func knockout(_ draw: () -> Void) {
     NSGraphicsContext.current?.compositingOperation = .destinationOut
     draw()
     NSGraphicsContext.current?.compositingOperation = .sourceOver
 }
 
-/// An outline bone filling up from the left like a progress bar.
 func fillingBone(_ progress: CGFloat, _ color: NSColor) -> NSImage {
     NSImage(size: NSSize(width: 16, height: 9), flipped: false) { rect in
         color.setFill()
@@ -580,7 +555,6 @@ func fillingBone(_ progress: CGFloat, _ color: NSColor) -> NSImage {
     }
 }
 
-/// Paw prints walking up to the dog, three, two, one, nearest the dog staying longest.
 func pawPrints(_ count: Int, _ color: NSColor) -> NSImage? {
     guard let paw = NSImage(systemSymbolName: "pawprint.fill", accessibilityDescription: nil)?
         .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 7, weight: .regular).applying(.init(paletteColors: [color])))
@@ -593,7 +567,6 @@ func pawPrints(_ count: Int, _ color: NSColor) -> NSImage? {
     }
 }
 
-/// A ball rolling up to the dog's paws, its seam turning as it goes.
 func rollingBall(_ progress: CGFloat, _ color: NSColor) -> NSImage {
     NSImage(size: NSSize(width: 26, height: 9), flipped: false) { rect in
         let r: CGFloat = 3.6, x = r + (rect.width - 2 * r) * progress, y = r + 0.5
@@ -613,7 +586,6 @@ func rollingBall(_ progress: CGFloat, _ color: NSColor) -> NSImage {
     }
 }
 
-/// The countdown leads the dog, at its feet.
 func withCountdown(_ dog: NSImage, _ indicator: NSImage) -> NSImage {
     let gap: CGFloat = 2, size = NSSize(width: indicator.size.width + gap + dog.size.width, height: dog.size.height)
     return NSImage(size: size, flipped: false) { _ in
@@ -625,8 +597,7 @@ func withCountdown(_ dog: NSImage, _ indicator: NSImage) -> NSImage {
 
 // MARK: - App
 
-/// Asks Shoji to quit and take the dog with it, so Shoji's busy check can still say no, and a "no" keeps both.
-/// Without a running Shoji, the dog just quits.
+/// Shoji quits first, so its busy check can still say no; only a quit that goes through takes the dog.
 @MainActor
 func quitAll() {
     // Inside Shoji.app at Contents/Library/LoginItems/Dogbar.app.
@@ -635,7 +606,7 @@ func quitAll() {
     guard let id = Bundle(url: shojiURL)?.bundleIdentifier,
           let shoji = NSRunningApplication.runningApplications(withBundleIdentifier: id).first
     else { return NSApp.terminate(nil) }
-    // Brought forward so a "Quit Shoji?" question shows where you are.
+    // So a "Quit Shoji?" question shows where you are.
     NSApp.yieldActivation(to: shoji)
     shoji.activate()
     DistributedNotificationCenter.default().postNotificationName(.init("fi.yan.shoji.quitAll"), object: id, deliverImmediately: true)
@@ -652,6 +623,8 @@ final class DogBar: NSObject, NSApplicationDelegate {
     private var minuteTimer: Timer?
     private var hotKey: EventHotKeyRef?
     private var openedByHotKey = false
+    private lazy var settings = SettingsModel()
+    private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem.button?.target = self
@@ -660,18 +633,25 @@ final class DogBar: NSObject, NSApplicationDelegate {
         statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         store.onChange = { [weak self] in self?.render() }
         store.dismiss = { [weak self] in self?.close() }
+        store.openSettings = { [weak self] in self?.showSettings() }
+        settings.onApply = { [weak self] in self?.applySettings() }
+        NSApp.mainMenu = editMenu()
+        // From Shoji's ⌘,. A dog Shoji had to start gets `--settings` instead.
+        DistributedNotificationCenter.default().addObserver(forName: .init("dev.dogbar.openSettings"), object: Bundle.main.bundleIdentifier, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.showSettings() }
+        }
+        if CommandLine.arguments.contains("--settings") { DispatchQueue.main.async { self.showSettings() } }
         render()
         store.fetch()
         registerHotKey()
-        // Prompts only the first time; afterwards it returns the stored answer.
-        // EventKit answers on its own queue: not main-actor isolated, or Swift 6 traps.
+        // macOS asks once. EventKit answers off the main thread, so the closure can't be main-actor isolated.
         calendarStore.requestFullAccessToEvents { @Sendable [weak self] _, _ in
             DispatchQueue.main.async { self?.store.refreshMeeting() }
         }
         NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: calendarStore, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.store.refreshMeeting() }
         }
-        // The countdown moves by the minute, so tick on the minute boundary rather than at an arbitrary offset.
+        // On the minute boundary, as the countdown moves by the minute.
         DispatchQueue.main.asyncAfter(deadline: .now() + 60 - Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 60)) { [weak self] in
             self?.store.refreshMeeting()
             self?.minuteTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
@@ -702,7 +682,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
         guard let button = statusItem.button else { return }
         button.imagePosition = .imageOnly
 
-        // The recoloured artwork is not a template, so the body colour has to track the menu bar itself.
+        // Not a template, so the body colour follows the menu bar's appearance.
         let dark = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         let body: NSColor = dark ? .white : .black
         var image: NSImage?
@@ -714,8 +694,8 @@ final class DogBar: NSObject, NSApplicationDelegate {
             let collar = counts[0] > 0 ? collarMine : counts[1] > 0 ? collarTeam : body
             image = dogImage(body: body, collar: collar)
         }
-        // The calendar has nothing to do with GitHub, so the countdown shows even beside the error icon.
-        if let dog = image, let meeting = store.meeting, let indicator = store.countdown.image(for: meeting, ink: body) {
+        // The calendar doesn't depend on GitHub, so the countdown shows beside the error icon too.
+        if Part.calendar.isOn, let dog = image, let meeting = store.meeting, let indicator = store.countdown.image(for: meeting, ink: body) {
             image = withCountdown(dog, indicator)
         }
         button.image = image
@@ -742,8 +722,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
         return panel
     }
 
-    /// Carbon hot keys are the one global-shortcut API that needs no Accessibility or Input Monitoring
-    /// permission, and they work from a bare binary.
+    /// Carbon hot keys need no Accessibility or Input Monitoring permission.
     private func registerHotKey() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
@@ -768,10 +747,10 @@ final class DogBar: NSObject, NSApplicationDelegate {
         store.choosingProfile = false
         store.showActions = false
         store.showKeys = false
-        // Both halves of the worktree module start folded each time.
         store.showWorktrees = false
         store.showMemo = false
         store.memo = loadMemo()
+        store.keyGroups = PersonalKeys.load()
         store.cursor = nil
         if Date().timeIntervalSince(store.lastFetch ?? .distantPast) > menuOpenMinAge { store.fetch() }
         place()
@@ -783,31 +762,22 @@ final class DogBar: NSObject, NSApplicationDelegate {
             monitors.append(m)
         }
         if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            guard let self, self.handleKey(event) else { return event }
+            // Only the panel's keys: Settings may be open beside it, and typing there must stay text.
+            guard let self, event.window === self.panel, self.handleKey(event) else { return event }
             return nil
         }) {
             monitors.append(m)
         }
     }
 
-    /// Keys while the panel is open. It is the key window, so these arrive without any permission.
+    /// The panel is the key window, so its keys need no permission.
     private func handleKey(_ event: NSEvent) -> Bool {
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
-        // While the memo is being written every key is text and only Esc leaves. With no main menu, nothing maps
-        // ⌘X ⌘C ⌘V ⌘A ⌘Z to the text view, so they are passed on by hand.
+        // While the memo is edited, keys are text (⌘X ⌘C ⌘V come through the menu); only Esc leaves.
         if store.editingMemo {
-            if event.keyCode == 53 { withAnimation(.snappy(duration: 0.2)) { store.editingMemo = false }; return true }
-            guard event.modifierFlags.contains(.command) else { return false }
-            let action: String? = switch key {
-            case "x": "cut:"
-            case "c": "copy:"
-            case "v": "paste:"
-            case "a": "selectAll:"
-            case "z": event.modifierFlags.contains(.shift) ? "redo:" : "undo:"
-            default: nil
-            }
-            guard let action else { return false }
-            return NSApp.sendAction(Selector(action), to: nil, from: nil)
+            guard event.keyCode == 53 else { return false }
+            withAnimation(.snappy(duration: 0.2)) { store.editingMemo = false }
+            return true
         }
         // "C" mode takes the next key: a digit picks a profile, anything else just leaves the mode.
         if store.choosingProfile {
@@ -816,8 +786,11 @@ final class DogBar: NSObject, NSApplicationDelegate {
             return true
         }
         if event.modifierFlags.contains(.command) {
-            guard key == "c" else { return false }
-            store.copyCursorLink()
+            switch key {
+            case "c": store.copyCursorLink()
+            case ",": showSettings()
+            default: return false
+            }
             return true
         }
         switch event.keyCode {
@@ -825,21 +798,67 @@ final class DogBar: NSObject, NSApplicationDelegate {
         case 125: store.move(1)               // ↓
         case 126: store.move(-1)              // ↑
         case 36, 76:                          // Return, Enter
-            if store.showMemo && store.cursor == nil { withAnimation(.snappy(duration: 0.2)) { store.editingMemo = true } }
+            if Part.memo.isOn && store.showMemo && store.cursor == nil { withAnimation(.snappy(duration: 0.2)) { store.editingMemo = true } }
             else { store.openCursor() }
         default:
             switch key {
             case "1", "2", "3": store.toggle(Int(key)! - 1)
-            case "w": withAnimation(.snappy(duration: 0.2)) { store.showWorktrees.toggle() }
+            case "w" where Part.worktrees.isOn: withAnimation(.snappy(duration: 0.2)) { store.showWorktrees.toggle() }
             case "c" where Browser.chrome.installed: withAnimation(.snappy(duration: 0.2)) { store.choosingProfile = true }
             case "k": withAnimation(.snappy(duration: 0.2)) { store.showKeys.toggle() }
             case "r": store.fetch()
             case "f": store.newFinderWindow()
-            case "m": withAnimation(.snappy(duration: 0.2)) { store.showMemo.toggle() }
+            case "m" where Part.memo.isOn: withAnimation(.snappy(duration: 0.2)) { store.showMemo.toggle() }
             default: return false
             }
         }
         return true
+    }
+
+    /// An accessory app has to activate for its window to take the keyboard. Closing applies the changes.
+    func showSettings() {
+        close()
+        settings.reload()
+        if settingsWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(m: settings)))
+            window.title = "Dogbar Settings"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.applySettings() }
+            }
+            settingsWindow = window
+        }
+        NSApp.activate()
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    private func applySettings() {
+        store.fetch()
+        store.refreshMeeting()
+        store.refreshBranches()
+        store.worktrees = listWorktrees()
+    }
+
+    /// Text fields get ⌘X ⌘C ⌘V ⌘A ⌘Z and ⌘W only through menu key equivalents; an accessory app never shows the menu.
+    private func editMenu() -> NSMenu {
+        let main = NSMenu()
+        let app = NSMenu()
+        app.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z").keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        for menu in [app, edit] {
+            let item = NSMenuItem()
+            item.submenu = menu
+            main.addItem(item)
+        }
+        return main
     }
 
     private func close() {
@@ -849,9 +868,8 @@ final class DogBar: NSObject, NSApplicationDelegate {
         monitors = []
     }
 
-    /// Hangs the panel under the dog with its top edge fixed, so it grows downwards as content changes.
-    /// From the shortcut on another display, it drops in at that display's top right instead, as Control
-    /// Center does, so it appears where you are even in a full-screen Space with the menu bar hidden.
+    /// Grows downwards from under the dog. From the shortcut on another display, it drops in at that display's top
+    /// right, as Control Center does, so it shows even in a full-screen Space.
     private func place() {
         guard let button = statusItem.button, let window = button.window, let dogScreen = window.screen ?? NSScreen.main else { return }
         let size = host.fittingSize
@@ -879,7 +897,7 @@ final class KeyPanel: NSPanel {
     override var canBecomeKey: Bool { true }
 }
 
-/// Reports SwiftUI size changes (a refresh, the worktree list expanding) so the panel can be re-hung.
+/// Reports SwiftUI size changes, so the panel can be re-hung.
 final class Host: NSHostingView<AnyView> {
     var onResize: () -> Void = {}
     override func invalidateIntrinsicContentSize() {
@@ -888,7 +906,7 @@ final class Host: NSHostingView<AnyView> {
     }
 }
 
-// --once: same code path, printed to stdout, for checking config and token from a terminal.
+// --once: the same fetches, printed, for checking the setup and tokens from a terminal.
 if CommandLine.arguments.contains("--once") {
     let done = DispatchGroup()
     nonisolated(unsafe) var status: Int32 = 0  // the fetches only ever set it to 1; read after done.wait()
@@ -902,13 +920,14 @@ if CommandLine.arguments.contains("--once") {
             linearLine = "Linear inbox: \(result.unread) unread"
                 + (result.snoozed > 0 ? ", \(result.snoozed) snoozed" : "")
                 + "\nAssigned: \(result.started) in progress, \(result.todo) todo, \(result.backlog) backlog"
-        } else { linearLine = "Linear inbox: no token configured" }
+        } else { linearLine = "Linear: not connected" }
         done.leave()
     }
 
     done.enter()
     fetchPRs { groups, error in
         if let error { FileHandle.standardError.write(Data("error: \(error)\n".utf8)); status = 1 }
+        if groups == nil && error == nil { print("GitHub: not connected") }
         if let groups {
             for (query, prs) in zip(queries, groups) {
                 let shown = prs.filter { !ignored.contains($0.slug) }
@@ -942,6 +961,8 @@ if CommandLine.arguments.contains("--once") {
     exit(status)
 }
 
+SharedFiles.prepareMemo()
+
 // Login (the LaunchAgent) and Shoji can both start the dog; only the first one stays.
 if let id = Bundle.main.bundleIdentifier,
    NSRunningApplication.runningApplications(withBundleIdentifier: id).contains(where: { $0 != .current }) {
@@ -951,6 +972,5 @@ if let id = Bundle.main.bundleIdentifier,
 let app = NSApplication.shared
 let delegate = DogBar()
 app.delegate = delegate
-// .accessory keeps it out of the Dock, so no app bundle is needed.
 app.setActivationPolicy(.accessory)
 app.run()

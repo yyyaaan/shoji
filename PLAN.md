@@ -4,10 +4,9 @@ The current state of Shoji: what's next, what to watch out for, and why things a
 
 ## Status
 
-- **Released:** v0.10.1: a review pass (four small fixes, shared UI types in their own files, sturdier tests).
-- **Merged:** v0.11.0's floating windows (quick terminal, scratchpad, mdv reader); the user's checks are under Now.
-- **In progress (`dogbar-helper`):** dogbar joins Shoji as Dogbar, the menu bar dog in its own process inside Shoji.app: started at login by the LaunchAgent `package.sh --install` writes and by a Release Shoji, Quit in its panel quitting Shoji too, tokens from the keychain only, accounts and folders from its defaults (nothing built in). Built, tests green, `Dogbar --once` checked; nothing seen live yet. Don't push until the user has answered whether `dog.png` (in `dogasset.swift`) may be published.
-- **Next up:** the user's Dogbar checks under Now, then the rest of the merge under Next.
+- **Released:** v0.11.0: the floating windows (quick terminal, scratchpad, mdv reader); the user's checks are under Now.
+- **In progress (`dogbar-helper`, published, v0.12.0):** dogbar joins Shoji as Dogbar, the menu bar dog in its own process inside Shoji.app: started at login by the LaunchAgent `package.sh --install` writes and by a Release Shoji, Quit in its panel quitting Shoji too, tokens from the keychain only. Step 2 on the same branch: Dogbar Settings (⌘, in Shoji or the panel) with connections, parts on or off and the setup, and "not connected" notes in place of errors. Steps 3 and 4: one `memo.md` for the scratchpad and the dog's Memo, and the user's shortcut lists (`keys.txt`) plus the dog's keys in both the dog's Keys module and Shoji's ⌘/ sheet. Checked in an isolated Debug pair: one dog only (started directly or through `open`, either order), quit-all both ways (cancel keeps both and doesn't arm a later ⌘Q), Settings saving and reopening from Shoji's menu, the panel's empty states. Since then the user installed it. Not yet seen: a part switched off, the connected panel, the dog's Keys module since its lists moved, the scratchpad taking a dog edit in its open window (the folder watch is tested with a real atomic save; the ⌘/ sheet was checked as an offscreen render; Release builds and signs). Dogbar's own code has no tests; the shared memo and keys code has.
+- **Next up:** the user's Dogbar checks under Now, then review and merge (all four steps of the merge are on the branch).
 - **Blockers:** none.
 
 ## Tasks
@@ -15,6 +14,9 @@ The current state of Shoji: what's next, what to watch out for, and why things a
 Priorities follow the user's wishes. Keep items one line, small enough for one PR.
 
 ### Now (the user's checks)
+- [ ] One memo after the next install: the first launch joins the old scratchpad and dogbar memo into `memo.md`; an edit in the dog's Memo shows in an open ⇧⌘K window, and one in ⇧⌘K shows the next time the dog opens
+- [ ] ⌘/ shows your lists and the dog's keys on the right; "Edit your lists" (or Dogbar Settings › Your shortcuts) opens `keys.txt`, and an edit shows in the sheet's next opening and the dog's K
+- [ ] Dogbar Settings with your real keychain: GitHub and Linear read Connected; switching a part off hides it from the panel and its keys (M, W); Choose… fills a folder; ⌘V pastes in its fields; typing there with the panel still open stays text; the full panel (PRs, Linear, worktrees, branches) looks as it did in dogbar
 - [ ] Dogbar after `defaults write dev.dogbar …` (docs/dogbar.md › Configuration) and `scripts/package.sh --install`: one dog, its old choices (editor, browser, countdown) kept; back after a logout; Shoji's ⌘Q leaves it; its … › Quit quits Shoji (asking when busy) and then itself, and keeps both when that's cancelled, after which Shoji's ⌘Q still leaves the dog; calendar asks once and the countdown shows after that answer
 - [ ] Floating windows in Split View (compact, a full-screen tile): ⌘K and ⇧⌘K open inside the tile, can be dragged and resized there, and close cleanly
 - [ ] Floating windows (only window frames and focus were checked, through a probe; nothing pressed or seen): ⌘K and ⇧⌘K windows look right (glass header, solid body, rounded corners, shadow), drag by the header, resize from the edges, have no window buttons, and open fresh at the default place each time; clicking a pane leaves them open and typing goes to the pane; ⌘K / ⇧⌘K bring them back, then close them; ⌘W closes the one at the keyboard, else the thread; in Split View (compact) they fit
@@ -31,9 +33,6 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 - [ ] The terminal checklist below, at the next SwiftTerm bump
 
 ### Next
-- [ ] Dogbar settings: a Settings window in Dogbar (Shoji's Settings… opens it) with each section on or off, editing the setup keys in its defaults (owners, team, primary repo, Linear workspace, worktree folder, watched clones; docs/dogbar.md › Configuration), its empty state the first-run guide, each token's state with its `security add-generic-password -s dogbar -a <account> -U -w` line to copy, and calendar's Allow (or System Settings once refused); an unconnected section leaves its place empty with a small "not connected" note only where it fits
-- [ ] One memo: Dogbar's Memo and Shoji's scratchpad share one file, Shoji reloading it when Dogbar writes (today Shoji reads it only at launch and would overwrite)
-- [ ] Dogbar's Keys in Shoji's ⌘/ sheet, its Zed list editable rather than built in
 - [ ] A held ⌘W closes a floating window, then on repeat the focused thread (an idle one without asking): ignore ⌘W repeats once it has closed something
 - [ ] Codex started through an alias or an env prefix is taken for Claude (the socket hooks don't name their agent), so a relaunch runs `claude --resume` on its session: have the zsh functions export the agent and `shoji-hook` send it
 
@@ -79,7 +78,7 @@ A calm command center for the terminals the user already runs all day. Claude Co
 - **Stones** (under the lantern): the folders inside one you choose, home until you do (Choose Folder to List… in the same menu, remembered; hidden folders and app bundles left out). Picking one opens a new thread there, after your card.
 - ⌃Tab / ⌃⇧Tab: recent threads like ⌘Tab; a tap returns to the previous one, holding ⌃ shows the list, Esc cancels.
 - ⌘K or the bamboo: a quick terminal in the focused thread's folder, in its own **floating window** above Shoji's (not other apps'), wide and a little above centre. Drag it by its header, resize it from its edges; it has no window buttons and opens fresh at the default place every time. It stays while you click and type in the panes beneath, so a command can be copied across. ⌘K brings it back to the keyboard, and from there closes it; ⌘W closes it while it has the keyboard; Esc closes it while nothing runs under its shell; so do `exit` and a click on the lit bamboo. A command still running when it closes becomes a thread beside the focused card. When narrow, its hint takes a second line.
-- ⇧⌘K: the **scratchpad**, one plain-text note (no smart quotes or dashes) in the same kind of window, narrower and higher. Esc, ⌘W from it or ⇧⌘K from it close it; its text is saved half a second after typing stops, on close and on quit, to `scratchpad.txt`.
+- ⇧⌘K: the **scratchpad**, one plain-text note (no smart quotes or dashes) in the same kind of window, narrower and higher. Esc, ⌘W from it or ⇧⌘K from it close it; its text is saved half a second after typing stops, on close and on quit, to `memo.md`, the dog's Memo too. Shoji watches the file and takes the dog's edits unless it has typing of its own not yet saved.
 - View › **Read Markdown with mdv** (off; greyed out unless the login shell finds `mdv` at launch): ⌘-click a `.md` path in a terminal (SwiftTerm only links paths starting with `/`, `~/`, `./` or `../`; relative ones resolve from the thread's folder), and mdv reads it in the quick terminal's window, in place of an open quick terminal (one running something becomes a thread). A short file stays until q or Esc; a long one pages in your pager (`$MDV_PAGER`, `$PAGER`, else less), and quitting it closes the window too. Off, or another kind of file, opens as before.
 - Menus: **Threads** (unmarked cards ⌘1–9, then moon cards ⌥⌘1–9 in their own section, ⌘J, ⌃Tab, Open in VS Code ⌥⇧⌘E / Zed ⇧⌘E, the container hooks to copy, the two options), **Panes** (focus, split, close, maximize, layouts), **View** (Hub ⇧⌘H, Interface Size, text sizes, Read Markdown with mdv). No submenus; titles come from the `Shortcut` catalog, which also feeds the ⌘/ sheet.
 - **Sizes:** ⌘+ / ⌘− / ⌘0 step the terminal text (50–200%); View › Interface Size scales the chrome (85–130%); ⌥⌘+ / ⌥⌘− / ⌥⌘0 keep one thread levels apart from the rest.
@@ -106,7 +105,7 @@ A calm command center for the terminals the user already runs all day. Claude Co
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-Files live in `~/Library/Application Support/Shoji` (`Shoji-Debug` for Debug builds): `threads.json`, saved half a second after a change and on quit, `scratchpad.txt` (likewise) and `hook.sock`. A `threads.json` Shoji can't read (corrupt or newer) is renamed `threads.unreadable-<time>.json` (a UUID when that name is taken), never overwritten.
+Files live in `~/Library/Application Support/Shoji` (`Shoji-Debug` for Debug builds): `threads.json`, saved half a second after a change and on quit, `memo.md` (the scratchpad and the dog's Memo, likewise), `keys.txt` (the user's shortcut lists, once edited) and `hook.sock`. `SharedFiles` (`Sources/Shared`, compiled into both apps) names the shared ones. A `threads.json` Shoji can't read (corrupt or newer) is renamed `threads.unreadable-<time>.json` (a UUID when that name is taken), never overwritten.
 
 ### `threads.json`
 
@@ -168,7 +167,8 @@ Shell reports from the zsh integration: `cwd;<path>` each prompt, `cmd;<line>` b
 - **⌘W is Close Thread, or Close Pane on an empty pane:** `ShojiCommands` replaces `.saveItem`, which also removes Close Window. `focusedPaneId` may be an empty pane; `focusedThreadId` is only ever a thread.
 - **`NSApp` is nil during `ShojiApp.init`.** `Notifier` waits for `didFinishLaunchingNotification`; tests never build it, so launch the Debug app after changing launch wiring.
 - **Debug notifications** ask once as "Shoji Debug" and post nothing while its window is in sight. `scripts/shoji-hook` with `SHOJI_THREAD_ID` and `SHOJI_SOCKET` raises needs-you without an agent.
-- **A Debug Shoji never starts the dog** (`#if !DEBUG` in `DogbarHelper`), so it can't add a second one beside the installed dog. A dog that finds another copy of itself running quits at launch (login and Shoji can both start it). Run the Debug dog by hand (AGENTS › Commands) after quitting the installed one; two dogs both want ⌃⌥D.
+- **A Debug Shoji never starts the dog on its own** (`#if !DEBUG` in `DogbarHelper`; only its ⌘, does), so it can't add a second one beside the installed dog. A dog that finds another copy of itself running quits at launch (login and Shoji can both start it). Run the Debug dog by hand (AGENTS › Commands) after quitting the installed one; two dogs both want ⌃⌥D.
+- **The scratchpad watches its folder, not `memo.md`:** atomic saves replace the file (a new inode), which a watch on the file itself would lose. Every write in the support folder (`threads.json` too) rereads the memo, which is small.
 - **Sign the dog before Shoji:** `package.sh` signs `Contents/Library/LoginItems/Dogbar.app` first, since signing Shoji seals its contents.
 - **One Debug Shoji at a time:** a second instance takes over `hook.sock`, and both write `threads.json`.
 - **A blank icon in ⌘Tab or the Dock is a stale icon cache:** `touch` the app bundle and `lsregister -f` it, then relaunch.
@@ -214,11 +214,14 @@ Run by hand with Claude Code in Shoji after every SwiftTerm bump (AGENTS invaria
 - **You stop processes yourself:** no Stop or command Restart buttons; ⌃C in the terminal and Close Thread (which asks) are the ways. Restart is only for a shell that has ended.
 - **Git branch from `.git/HEAD`** (worktrees too), never a `git` process.
 - **Hub screen lines once a second,** only while the Hub shows and for cards in view (about 1 ms a snapshot).
-- **Options are one-click menu items** in Shoji; Dogbar's setup (accounts, folders, sections) gets a Settings window in Dogbar, since it's more than switches and the repo is public (the user's call).
+- **Options are one-click menu items** in Shoji; Dogbar's setup (accounts, folders, parts) has a Settings window in Dogbar, since it's more than switches and the repo is public (the user's call). Shoji's ⌘, opens it: the only settings Shoji has are the dog's.
+- **Not connected isn't an error:** a missing token or calendar access leaves the part empty but for one note that opens Settings; the `!` dog is only for a failed fetch.
 - **Dogbar is its own process in Shoji.app** (the user's choice over one process): it outlives Shoji's ⌘Q, and its Quit quits both, Shoji first so its busy check can still say no. Only Dogbar reads web APIs and the calendar; its PR list, clone branches and their `git rev-list` counts are Dogbar's, not Shoji's, and its collar is colour-only (all accepted by the user).
 - **Dogbar's tokens come only from the keychain** (service `dogbar`, accounts `github` and `linear`; the user's choice): no env vars, no `gh`, no sign-in flow.
 - **Dogbar keeps its `dev.dogbar` identity** so its defaults carry over; Debug is `dev.dogbar.debug`.
 - **No account, org, workspace or folder of the user's in code or docs** (public repo; the user's rule): they're Dogbar settings with no defaults, unset leaving that part empty. No bundled defaults plist or onboarding screen; the Settings window is the first-run guide.
+- **One note, one file:** the scratchpad and the dog's Memo are the same `memo.md` in Shoji's support folder; the first launch joins the two old notes, never deleting them. Unsaved typing in Shoji wins a clash: the dog only writes while its panel has the keyboard.
+- **Shortcut lists are the user's text** (`keys.txt`): any app's keys, shown by both apps, with a starter list (Mac, Zed) until edited. Shoji's own keys stay in the `Shortcut` catalog.
 - **Dogbar starts at login from a LaunchAgent** written by `package.sh --install` (dogbar's proven way with a self-signed app, under its old label so it replaces standalone dogbar), not `SMAppService`.
 - **Quiet chrome:** glass on surfaces, never on small controls (the zen icons and a Hub card's buttons are bare); pane controls appear on hover. Lantern, stones and bamboo are the only custom control glyphs; the rest are SF Symbols. The bonsai is decoration, shown only where no status is.
 - **⌘ numbers overhang a card's top-leading corner;** mini cards use the same badge, which can touch the previous card's count badge while ⌘ is held.

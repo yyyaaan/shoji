@@ -1,7 +1,6 @@
 import AppKit
 
-/// The menu bar dog ships inside Shoji.app as its own process, so it keeps running after Shoji quits.
-/// It starts at login from the LaunchAgent `scripts/package.sh --install` writes.
+/// The menu bar dog: its own process in Shoji.app, so it outlives Shoji's ⌘Q. Login starts it from a LaunchAgent.
 @MainActor
 enum DogbarHelper {
     static let bundleURL = Bundle.main.bundleURL.appending(path: "Contents/Library/LoginItems/Dogbar.app", directoryHint: .isDirectory)
@@ -10,7 +9,7 @@ enum DogbarHelper {
 
     static func start() {
         listenForQuitAll()
-        // Release only, so a Debug Shoji beside the installed one never adds a second dog.
+        // Release only, so a Debug Shoji never adds a second dog.
         #if !DEBUG
         guard let dogID, NSRunningApplication.runningApplications(withBundleIdentifier: dogID).isEmpty else { return }
         let configuration = NSWorkspace.OpenConfiguration()
@@ -19,7 +18,19 @@ enum DogbarHelper {
         #endif
     }
 
-    /// The dog's Quit asks Shoji to quit as usual (asking when busy); only a quit that goes through takes the dog.
+    /// Starts the dog first if needed.
+    static func openSettings() {
+        guard let dogID else { return }
+        if NSRunningApplication.runningApplications(withBundleIdentifier: dogID).isEmpty {
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.arguments = ["--settings"]
+            NSWorkspace.shared.openApplication(at: bundleURL, configuration: configuration)
+        } else {
+            DistributedNotificationCenter.default().postNotificationName(.init("dev.dogbar.openSettings"), object: dogID, deliverImmediately: true)
+        }
+    }
+
+    /// The dog's Quit: Shoji quits as usual (asking when busy) and takes the dog only if it does.
     private static func listenForQuitAll() {
         DistributedNotificationCenter.default().addObserver(forName: .init("fi.yan.shoji.quitAll"), object: Bundle.main.bundleIdentifier, queue: .main) { _ in
             MainActor.assumeIsolated {

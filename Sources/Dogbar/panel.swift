@@ -2,44 +2,21 @@ import Cocoa
 import EventKit
 import SwiftUI
 
-// The dropdown: a Control Center style glass panel. Built without SwiftUI's macros (`@State`), because the
-// Command Line Tools ship no SwiftUI macro plugin; `State` is used directly instead.
-
-/// Me, Team, Own in query order. Groups are told apart by icon, not colour; Team is the unmarked default,
-/// so its chips carry no icon.
+/// Me, Team, Own in query order, told apart by icon, not colour; Team, the default, has none.
 let groupStyle: [(name: String, symbol: String, chipSymbol: String?)] = [
     ("Me", "person.fill", "person.fill"),
     ("Team", "person.3.fill", nil),
     ("Own", "pencil", "pencil"),
 ]
 let listMaxRows = 9
-/// The Keys module: shortcuts that keep slipping the mind. The Mac's own first, then Zed's, then this panel's.
-/// Modifiers in Apple's order, ⌃ ⌥ ⇧ ⌘; labels kept to a word or two, so two columns fit.
-let shortcutGroups: [(title: String, keys: [(key: String, label: String)])] = [
-    ("Mac", [("⌃⌥D", "dogbar"), ("fn⌃F3", "Dock")]),
-    ("Zed", [
-        ("⇧⌘E", "Files · reveal"), ("⇧⌘G", "Git"), ("⇧⌘A", "Agent"), ("⌘1", "Editor"),
-        ("⌘B", "Left dock"), ("⌘R", "Right dock"), ("⇧Esc", "Zoom panel"), ("⌃Tab", "Tabs · threads"),
-        ("⌃⇧R", "Agent diff"), ("⌘>", "To agent"), ("⌘P", "Files"), ("⇧⌘P", "Commands"),
-        ("⌃-", "Back"), ("⌃_", "Forward"),
-    ]),
-    ("Panel", [
-        ("↑ ↓", "Move"), ("↩", "Open"), ("⌘C", "Copy link"), ("1 2 3", "Filters"), ("W", "Worktrees"),
-        ("C 1–9", "Chrome"), ("R", "Refresh"), ("F", "Finder"), ("K", "Keys"), ("M", "Memo"), ("Esc", "Close"),
-    ]),
-]
-/// Offscreen renders (layout checks) drop everything inside a glass effect, so they swap in a flat fill.
+/// Off only for offscreen renders, which drop everything inside a glass effect.
 let panelGlass = true
-/// dogbar copies Control Center's recipe: modules of regular glass drawn in dark appearance (set on the panel in
-/// `makePanel`), white ink in three grades, and a soft shade behind them all (`Shade`) that calms whatever the
-/// panel opens over, so no module has to cope with a white page alone.
+/// Control Center's recipe: regular glass in dark appearance, white ink in three grades, a soft `Shade` behind.
 let moduleGlass: Glass = .regular
 let shadeStrength = 0.22
-/// Titles, detail lines and hints, as Control Center grades its labels. Set once on the root, so `.primary`,
-/// `.secondary` and `.tertiary` resolve to these everywhere.
+/// Set once on the root, so `.primary`, `.secondary` and `.tertiary` resolve to these everywhere.
 let ink = (title: Color.white, detail: Color.white.opacity(0.85), hint: Color.white.opacity(0.6))
 
-/// Everything the panel shows. The fetches write here and SwiftUI redraws on change.
 @MainActor
 final class Store: ObservableObject {
     @Published var groups: [[PR]] = [[], [], []]
@@ -48,31 +25,36 @@ final class Store: ObservableObject {
     @Published var linear: LinearStatus?
     @Published var linearError: String?
     @Published var worktrees: [Worktree] = []
-    /// One entry per watched clone, in order, nil where the folder is not a clone, so each keeps its side.
+    /// Per watched clone, nil when not a clone, so each keeps its side.
     @Published var branches: [(clone: String, branch: String?, sync: (ahead: Int, behind: Int)?)] = []
     @Published var lastFetch: Date?
-    /// Groups shown in the PR list. All on by default; kept while dogbar runs, not across restarts.
+    /// Kept while the dog runs, reset at restart, so a forgotten filter can't hide PRs for long.
     @Published var filter: Set<Int> = [0, 1, 2]
     @Published var showWorktrees = false
-    /// Keyboard highlight: an index into PR rows followed by worktrees (while expanded). Nil until an arrow key.
+    /// Into PR rows, then worktrees while expanded; nil until an arrow key.
     @Published var cursor: Int?
-    /// "C" mode: the Chrome module is open and the digit keys pick a profile instead of toggling filters.
+    /// "C" mode: digits pick a Chrome profile instead of toggling filters.
     @Published var choosingProfile = false
     @Published var showKeys = false
     @Published var showMemo = false { didSet { if !showMemo { editingMemo = false } } }
     @Published var editingMemo = false
-    /// Saved on every edit; reread whenever the panel opens, so changes made elsewhere show up.
+    /// Reread whenever the panel opens, so edits made in Shoji show up.
     @Published var memo = loadMemo() { didSet { if editingMemo && memo != oldValue { saveMemo(memo) } } }
-    /// The footer's "…" opened into refresh and quit. Closed again whenever the panel opens.
     @Published var showActions = false
     @Published var browser = Browser.current { didSet { Browser.current = browser } }
     @Published var editor = Editor.current { didSet { Editor.current = editor } }
     @Published var countdown = Countdown.current { didSet { Countdown.current = countdown; onChange() } }
     @Published var chromeProfiles: [ChromeProfile] = []
+    /// Reread whenever the panel opens.
+    @Published var keyGroups = PersonalKeys.load()
     @Published var meeting: Meeting?
     @Published var calendarAllowed = false
+    /// Whether a token was found at the last fetch.
+    @Published var githubConnected = true
+    @Published var linearConnected = true
     var onChange: () -> Void = {}
     var dismiss: () -> Void = {}
+    var openSettings: () -> Void = {}
 
     var visible: [[PR]] { groups.map { $0.filter { !ignored.contains($0.slug) } } }
     var counts: [Int] { visible.map(\.count) }
@@ -81,14 +63,30 @@ final class Store: ObservableObject {
     }
 
     func fetch() {
-        // Deliberately independent of the GitHub fetch: Linear never touches the icon, and a Linear
-        // outage must not blank the PR counts.
-        fetchLinear { status, error in
-            DispatchQueue.main.async { self.linear = status; self.linearError = error }
+        // Separate from the GitHub fetch, so a Linear outage never blanks the PR counts. Parts switched off aren't fetched.
+        if Part.linear.isOn {
+            fetchLinear { status, error in
+                DispatchQueue.main.async {
+                    self.linear = status
+                    self.linearError = error
+                    self.linearConnected = status != nil || error != nil
+                }
+            }
+        } else {
+            linear = nil
+            linearError = nil
+        }
+        guard Part.github.isOn else {
+            groups = [[], [], []]
+            error = nil
+            onChange()
+            return
         }
         fetchPRs { groups, error in
             DispatchQueue.main.async {
+                self.githubConnected = groups != nil || error != nil
                 if let groups { self.groups = groups; self.lastFetch = Date() }
+                if !self.githubConnected { self.groups = [[], [], []] }
                 self.error = error
                 self.ignored = loadIgnored()
                 self.onChange()
@@ -96,7 +94,7 @@ final class Store: ObservableObject {
         }
     }
 
-    /// Also republishes an unchanged meeting, which is what redraws the countdown every minute.
+    /// Republishing an unchanged meeting is what redraws the countdown every minute.
     func refreshMeeting() {
         calendarAllowed = EKEventStore.authorizationStatus(for: .event) == .fullAccess
         meeting = nextMeeting()
@@ -104,7 +102,7 @@ final class Store: ObservableObject {
     }
 
     func refreshBranches() {
-        // Counts from the last look stay up while git recounts, as long as the branch is the same, so nothing flickers.
+        // The last counts stay while git recounts, if the branch is the same, so nothing flickers.
         let old = branches
         let clones = watchedClones
         branches = clones.enumerated().map { i, path in
@@ -130,16 +128,14 @@ final class Store: ObservableObject {
     func ignore(_ pr: PR) { ignored.insert(pr.slug); saveIgnored(ignored); onChange() }
     func restore(_ slug: String) { ignored.remove(slug); saveIgnored(ignored); onChange() }
     func toggle(_ group: Int) { if filter.contains(group) { filter.remove(group) } else { filter.insert(group) } }
-    /// Tapping a count tile shows only that group; tapping it again brings the rest back.
-    /// Opens Chrome in the profile with this 1-based number, as listed in the Chrome module and the footer menu.
+    /// 1-based, as numbered in the Chrome module and the footer menu.
     func launchProfile(_ number: Int) {
         guard chromeProfiles.indices.contains(number - 1) else { return }
         chromeProfiles[number - 1].launch()
         dismiss()
     }
 
-    /// Finder's own "make new Finder window" is always a fresh window at the folder Finder's settings name;
-    /// opening a folder would only raise a window already showing it. The first run asks to control Finder.
+    /// A fresh window; opening a folder would only raise one already showing it. The first run asks to control Finder.
     func newFinderWindow() {
         var error: NSDictionary?
         NSAppleScript(source: "tell application \"Finder\"\nmake new Finder window\nactivate\nend tell")?.executeAndReturnError(&error)
@@ -148,10 +144,8 @@ final class Store: ObservableObject {
     }
 
     func openMemoInTextEdit() {
-        if !FileManager.default.fileExists(atPath: memoPath) { saveMemo(memo) }
-        if let textEdit = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") {
-            NSWorkspace.shared.open([URL(fileURLWithPath: memoPath)], withApplicationAt: textEdit, configuration: NSWorkspace.OpenConfiguration())
-        }
+        if !FileManager.default.fileExists(atPath: SharedFiles.memo.path(percentEncoded: false)) { saveMemo(memo) }
+        SharedFiles.openInTextEdit(SharedFiles.memo)
         dismiss()
     }
 
@@ -242,8 +236,7 @@ struct CircleButton: View {
     }
 }
 
-/// A module: there is no panel behind it, so each one is its own piece of clear glass floating over the
-/// desktop, with a hairline edge for definition. Outlined more strongly while it is the active filter.
+/// Each module is its own glass over the desktop, with a hairline edge; outlined more while it's the only filter.
 struct Module: ViewModifier {
     var padding: CGFloat
     var selected = false
@@ -261,8 +254,7 @@ struct Card<S: InsettableShape>: ViewModifier {
     func body(content: Content) -> some View {
         let edged = content.overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
         if panelGlass {
-            // Glass as a layer behind the content, not on it: glass applied to a view blends that view's own
-            // text and icons into the backdrop, which turned the white icon discs grey and see-through.
+            // Glass behind the content, not on it, which would blend the content's own text and icons into the backdrop.
             edged.background(Color.clear.glassEffect(moduleGlass, in: shape))
         } else {
             edged.background(shape.fill(Color.white.opacity(0.14)))
@@ -275,22 +267,18 @@ extension View {
     }
 }
 
-/// Control Center's invisible frame: a soft shade behind the modules, darkest in the middle and fading to nothing
-/// at the edges, so the panel sits on a calmer patch of whatever it opens over without ever reading as a box.
+/// A soft shade behind the modules, so the panel sits on a calmer patch of whatever it opens over.
 struct Shade: View {
     var body: some View {
         RoundedRectangle(cornerRadius: 34, style: .continuous)
             .fill(Color.black.opacity(shadeStrength))
-            // Inset and blur radius together keep the fade inside the window; any wider and the blur is
-            // clipped by the window edge into a visible straight line.
+            // Inset and blur keep the fade inside the window, or its edge clips it into a straight line.
             .padding(14)
             .blur(radius: 6)
     }
 }
 
-/// The lower half of the worktree module. Collapsed it is one row with the memo's first line as a hint;
-/// open, Markdown inline only (bold, italic, code, links, line breaks kept) while reading, the raw text while
-/// editing. Lean on purpose: anything bigger goes to TextEdit, one click away.
+/// Inline Markdown while reading, raw text while editing; anything bigger goes to TextEdit.
 struct MemoSection: View {
     @ObservedObject var s: Store
     private let focused = FocusState<Bool>()
@@ -348,7 +336,7 @@ struct MemoSection: View {
         s.memo.split(separator: "\n").lazy.map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
     }
 
-    /// Lines as drawn, counting wraps: about 38 monospaced characters fit across the module.
+    /// Lines as drawn, counting wraps: about 38 monospaced characters fit across.
     private var visualLines: Int {
         s.memo.split(separator: "\n", omittingEmptySubsequences: false).reduce(0) { $0 + max(1, ($1.count + 37) / 38) }
     }
@@ -377,11 +365,11 @@ struct PanelView: View {
         VStack(spacing: 10) {
             HStack(spacing: 10) {
                 hero
-                VStack(spacing: 10) { stat(0); stat(1) }
+                if Part.github.isOn && s.githubConnected { VStack(spacing: 10) { stat(0); stat(1) } }
             }
-            meetingTile
-            prList
-            worktreeList
+            if Part.calendar.isOn { meetingTile }
+            if Part.github.isOn || (Part.branches.isOn && s.branches.contains { $0.branch != nil }) { prList }
+            if showsWorktrees || Part.memo.isOn { worktreeList }
             if s.choosingProfile { profileList.transition(.opacity.combined(with: .move(edge: .bottom))) }
             if s.showKeys { keysList.transition(.opacity.combined(with: .move(edge: .bottom))) }
             footer.padding(.top, 2)
@@ -393,10 +381,9 @@ struct PanelView: View {
         .background(Shade())
     }
 
-    /// The big tile: the dog, whose collar still tells the PR state at a glance, over Linear's inbox count, with
-    /// assigned work underneath in Linear's own status glyphs. Tapping it opens the inbox.
+    /// The dog, its collar telling the PR state, over Linear's inbox count and assigned work.
     private var hero: some View {
-        let l = s.linear
+        let l = s.linear, linearOn = Part.linear.isOn
         let label = l == nil && s.linearError != nil ? "Linear error" : "Linear"
         return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .top) {
@@ -407,21 +394,33 @@ struct PanelView: View {
                     .help("Last updated")
             }
             Spacer(minLength: 0)
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(verbatim: l.map { "\($0.unread)" } ?? "—").font(.system(size: 30, weight: .semibold, design: .rounded))
-                Text(verbatim: label).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+            if linearOn && !s.linearConnected {
+                notConnected("Linear")
+            } else if linearOn {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(verbatim: l.map { "\($0.unread)" } ?? "—").font(.system(size: 30, weight: .semibold, design: .rounded))
+                    Text(verbatim: label).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                if let l { workload(l) }
             }
-            if let l { workload(l) }
         }
         .frame(maxHeight: .infinity, alignment: .leading)
         .module()
         .contentShape(Rectangle())
-        .onTapGesture { if let url = linearInboxURL { s.open(url) } }
-        .help(s.linearError ?? "Linear inbox")
+        .onTapGesture {
+            if linearOn && !s.linearConnected { s.openSettings() } else if linearOn, let url = linearInboxURL { s.open(url) }
+        }
+        .help(linearOn ? s.linearConnected ? s.linearError ?? "Linear inbox" : "Connect Linear in Settings" : "")
     }
 
-    /// In progress, todo and backlog as Linear draws them: half-filled, empty and dashed circles. Always all three, so
-    /// each number keeps its place; zeros fade. Snoozed joins as a fourth only while something is snoozed.
+    /// What an unconnected part leaves in its place; a click opens Settings.
+    private func notConnected(_ name: String) -> some View {
+        Text("\(name) not connected").font(.system(size: 11)).foregroundStyle(.tertiary).lineLimit(1)
+    }
+
+    private var showsWorktrees: Bool { Part.worktrees.isOn && !worktreesDir.isEmpty }
+
+    /// Linear's own status glyphs. All three always show, so numbers keep their place; snoozed only when non-zero.
     private func workload(_ l: LinearStatus) -> some View {
         let items = [("circle.lefthalf.filled", l.started), ("circle", l.todo), ("circle.dashed", l.backlog)]
             + (l.snoozed > 0 ? [("moon.zzz", l.snoozed)] : [])
@@ -457,17 +456,16 @@ struct PanelView: View {
         .onTapGesture { s.solo(group) }
     }
 
-    /// Full width, so title and countdown both get room: what on the left, when on the right.
     private var meetingTile: some View {
         let m = s.meeting, stage = MeetingStage(m)
-        // Lit from the bone's first stage, in the bone's colour; the outline stage gets a plain dark glyph.
+        // Lit in the countdown's colour from its first stage, which has a plain dark glyph.
         let tint = stage?.color.map { Color(nsColor: $0) }
         return HStack(spacing: 10) {
             Image(systemName: "calendar").font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(stage == nil ? ink.detail : tint ?? Color.black.opacity(0.75))
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(Color.white.opacity(stage == nil ? 0.14 : 0.95)))
-            Text(verbatim: m?.title ?? (s.calendarAllowed ? "No meetings in the next 24 h" : "No calendar access"))
+            Text(verbatim: m?.title ?? (s.calendarAllowed ? "No meetings in the next 24 h" : "Calendar not allowed"))
                 .font(.system(size: 13, weight: m == nil ? .regular : .semibold))
                 .foregroundStyle(m == nil ? .secondary : .primary)
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
@@ -487,59 +485,67 @@ struct PanelView: View {
         .module(10)
         .contentShape(Rectangle())
         .onTapGesture {
+            guard s.calendarAllowed else { return s.openSettings() }
             NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app"))
             s.dismiss()
         }
-        .help(m?.title ?? "Calendar")
+        .help(m?.title ?? (s.calendarAllowed ? "Calendar" : "Allow calendar access in Settings"))
     }
 
     private var prList: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 4) {
-                ForEach(0..<3, id: \.self) { filterPill($0) }
-                Spacer(minLength: 0)
-                if !s.ignored.isEmpty {
-                    Menu {
-                        ForEach(s.ignored.sorted(), id: \.self) { slug in Button("Restore \(slug)") { s.restore(slug) } }
-                    } label: {
-                        Text("\(s.ignored.count) ignored").font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
-                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-                    .padding(.trailing, 6)
-                }
+            if Part.github.isOn && !s.githubConnected {
+                HoverRow(action: { s.openSettings() }) { notConnected("GitHub").font(.system(size: 12)) }
+                    .help("Connect GitHub in Settings")
+            } else if Part.github.isOn {
+                prContent
             }
-            .padding(.bottom, 2)
-
-            if let error = s.error {
-                Label(error, systemImage: "exclamationmark.circle").font(.system(size: 12)).foregroundStyle(.secondary).padding(8)
-            } else if s.rows.isEmpty {
-                Text(s.filter.isEmpty ? "All filters are off" : "Nothing to review")
-                    .font(.system(size: 12)).foregroundStyle(.secondary).padding(8)
-            } else if s.rows.count > listMaxRows {
-                ScrollViewReader { proxy in
-                    ScrollView { rowStack }
-                        .frame(height: CGFloat(listMaxRows) * 27)
-                        .onChange(of: s.cursor) { _, c in
-                            if let c, c < s.rows.count { withAnimation { proxy.scrollTo(s.rows[c].pr.slug) } }
-                        }
-                }
-            } else {
-                rowStack
-            }
-            if s.branches.contains(where: { $0.branch != nil }) { branchLine }
+            if Part.branches.isOn && s.branches.contains(where: { $0.branch != nil }) { branchLine }
         }
         .module(8)
     }
 
-    /// What the local clones have checked out, in one quiet line under a hairline: the first clone from the left, the
-    /// second from the right, each trimmed as needed, with ↑ ahead and ↓ behind origin. `main` is dimmer, so a
-    /// forgotten feature branch stands out.
+    @ViewBuilder private var prContent: some View {
+        HStack(spacing: 4) {
+            ForEach(0..<3, id: \.self) { filterPill($0) }
+            Spacer(minLength: 0)
+            if !s.ignored.isEmpty {
+                Menu {
+                    ForEach(s.ignored.sorted(), id: \.self) { slug in Button("Restore \(slug)") { s.restore(slug) } }
+                } label: {
+                    Text("\(s.ignored.count) ignored").font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                .padding(.trailing, 6)
+            }
+        }
+        .padding(.bottom, 2)
+
+        if let error = s.error {
+            Label(error, systemImage: "exclamationmark.circle").font(.system(size: 12)).foregroundStyle(.secondary).padding(8)
+        } else if s.rows.isEmpty {
+            Text(s.filter.isEmpty ? "All filters are off" : "Nothing to review")
+                .font(.system(size: 12)).foregroundStyle(.secondary).padding(8)
+        } else if s.rows.count > listMaxRows {
+            ScrollViewReader { proxy in
+                ScrollView { rowStack }
+                    .frame(height: CGFloat(listMaxRows) * 27)
+                    .onChange(of: s.cursor) { _, c in
+                        if let c, c < s.rows.count { withAnimation { proxy.scrollTo(s.rows[c].pr.slug) } }
+                    }
+            }
+        } else {
+            rowStack
+        }
+    }
+
+    /// The first two clones' branches, left and right; `main` dimmer, so a forgotten feature branch stands out.
     private var branchLine: some View {
         HStack(spacing: 10) {
             ForEach(Array(s.branches.prefix(2).enumerated()), id: \.offset) { index, b in
                 if index == 1 { Spacer(minLength: 0) }
                 if let branch = b.branch {
-                    // The counts never trim and stay bright even beside a dim main: being behind is the news.
+                    // Never trimmed and always bright: being behind is the news.
                     HStack(spacing: 4) {
                         Text(verbatim: branch).foregroundStyle(branch == "main" ? .tertiary : .secondary).lineLimit(1)
                         if let sync = syncText(b.sync) {
@@ -563,7 +569,7 @@ struct PanelView: View {
             if let symbol = style.chipSymbol { Image(systemName: symbol).font(.system(size: 9, weight: .semibold)) }
             Text(verbatim: "\(style.name)  \(s.counts[group])").font(.system(size: 11.5, weight: on ? .semibold : .regular))
         }
-        // Reads like a checklist: an outlined pill is included, a greyed-out filled one is left out.
+        // A checklist: outlined is in, greyed out is left out.
         .foregroundStyle(on ? .primary : .tertiary)
         .padding(.horizontal, 9).padding(.vertical, 4)
         .background(Capsule().fill(on ? .clear : Color.primary.opacity(0.10)))
@@ -577,7 +583,7 @@ struct PanelView: View {
             ForEach(Array(s.rows.enumerated()), id: \.element.pr.slug) { index, row in
                 HoverRow(highlighted: s.cursor == index, action: { s.open(row.pr.url) }) {
                     HStack(spacing: 7) {
-                        // Approval state only matters on PRs you own; elsewhere it is noise.
+                        // Approval only matters on your own PRs.
                         Chip(text: row.pr.chipText, symbol: groupStyle[row.group].chipSymbol,
                              fill: row.group == 2 ? row.pr.approvalFill : nil)
                         Text(verbatim: row.pr.title).lineLimit(1).truncationMode(.tail)
@@ -593,7 +599,7 @@ struct PanelView: View {
                     }
                 }
             }
-            // Only worth offering when the fetch limit may have truncated a list.
+            // Only when the fetch limit may have cut a list short.
             ForEach(Array(s.filter.sorted().filter { s.groups[$0].count >= perQueryLimit }), id: \.self) { group in
                 HoverRow(action: {
                     let q = queries[group].1.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
@@ -607,38 +613,43 @@ struct PanelView: View {
 
     private var worktreeList: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HoverRow(action: { withAnimation(.snappy(duration: 0.2)) { s.showWorktrees.toggle() } }) {
-                HStack(spacing: 6) {
-                    Text("Worktrees").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary)
-                    Text(verbatim: "\(s.worktrees.count)").font(.system(size: 11.5)).foregroundStyle(.tertiary)
-                    Spacer()
-                    // Always shown, even at 0; with nothing to expand there is no chevron to promise a list.
-                    if !s.worktrees.isEmpty {
-                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
-                            .rotationEffect(.degrees(s.showWorktrees ? 90 : 0))
-                    }
-                }
+            if showsWorktrees { worktreeRows }
+            if showsWorktrees && Part.memo.isOn {
+                Rectangle().fill(Color.white.opacity(0.1)).frame(height: 0.5).padding(.horizontal, 8).padding(.vertical, 2)
             }
-            if s.showWorktrees {
-                ForEach(Array(s.worktrees.enumerated()), id: \.element.path) { index, tree in
-                    HoverRow(highlighted: s.cursor == s.rows.count + index, action: { s.open(tree) }) {
-                        HStack(spacing: 7) {
-                            Image(systemName: "arrow.triangle.branch").font(.system(size: 10, weight: .medium))
-                            if let n = tree.chipText { Text(verbatim: n).font(.system(size: 10.5, weight: .medium).monospacedDigit()) }
-                            Text(verbatim: tree.title).lineLimit(1)
-                        }
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
-                    }
-                    .help(tree.path)
-                }
-            }
-            Rectangle().fill(Color.white.opacity(0.1)).frame(height: 0.5).padding(.horizontal, 8).padding(.vertical, 2)
-            MemoSection(s: s)
+            if Part.memo.isOn { MemoSection(s: s) }
         }
         .module(6)
     }
 
-    /// Shown while "C" mode is on: the profiles numbered for the digit keys, each also clickable.
+    @ViewBuilder private var worktreeRows: some View {
+        HoverRow(action: { withAnimation(.snappy(duration: 0.2)) { s.showWorktrees.toggle() } }) {
+            HStack(spacing: 6) {
+                Text("Worktrees").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary)
+                Text(verbatim: "\(s.worktrees.count)").font(.system(size: 11.5)).foregroundStyle(.tertiary)
+                Spacer()
+                // No chevron with nothing to expand.
+                if !s.worktrees.isEmpty {
+                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
+                        .rotationEffect(.degrees(s.showWorktrees ? 90 : 0))
+                }
+            }
+        }
+        if s.showWorktrees {
+            ForEach(Array(s.worktrees.enumerated()), id: \.element.path) { index, tree in
+                HoverRow(highlighted: s.cursor == s.rows.count + index, action: { s.open(tree) }) {
+                    HStack(spacing: 7) {
+                        Image(systemName: "arrow.triangle.branch").font(.system(size: 10, weight: .medium))
+                        if let n = tree.chipText { Text(verbatim: n).font(.system(size: 10.5, weight: .medium).monospacedDigit()) }
+                        Text(verbatim: tree.title).lineLimit(1)
+                    }
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+                }
+                .help(tree.path)
+            }
+        }
+    }
+
     private var profileList: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
@@ -665,18 +676,18 @@ struct PanelView: View {
         .module(6)
     }
 
-    /// Each group in two columns of key cap and label, the caps in a fixed lane so the labels line up.
+    /// Caps in a fixed lane, so the labels line up.
     private var keysList: some View {
         VStack(alignment: .leading, spacing: 10) {
-            ForEach(shortcutGroups, id: \.title) { group in
+            ForEach(Array((s.keyGroups.groups + [DogbarKeys.panel]).enumerated()), id: \.offset) { _, group in
                 VStack(alignment: .leading, spacing: 5) {
                     Text(group.title).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.tertiary)
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 5) {
                         ForEach(Array(stride(from: 0, to: group.keys.count, by: 2)), id: \.self) { i in
                             GridRow {
-                                ForEach(group.keys[i..<min(i + 2, group.keys.count)], id: \.key) { item in
+                                ForEach(Array(group.keys[i..<min(i + 2, group.keys.count)].enumerated()), id: \.offset) { _, item in
                                     HStack(spacing: 7) {
-                                        Text(verbatim: item.key).font(.system(size: 10.5, weight: .medium))
+                                        Text(verbatim: item.caps).font(.system(size: 10.5, weight: .medium))
                                             .padding(.horizontal, 5).padding(.vertical, 1.5)
                                             .background(RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.white.opacity(0.12)))
                                             .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Color.white.opacity(0.18), lineWidth: 0.5))
@@ -690,6 +701,9 @@ struct PanelView: View {
                     }
                 }
             }
+            if s.keyGroups.hidden > 0 {
+                Text("\(s.keyGroups.hidden) more in your lists").font(.system(size: 10.5)).foregroundStyle(.tertiary)
+            }
         }
         .module(12)
     }
@@ -699,7 +713,7 @@ struct PanelView: View {
             if Browser.chrome.installed {
                 Menu {
                     if s.chromeProfiles.isEmpty {
-                        Text("Run tools/dogbar/sync-chrome-profiles to list profiles")
+                        Text("Run scripts/sync-chrome-profiles to list profiles")
                     }
                     ForEach(Array(s.chromeProfiles.enumerated()), id: \.element) { index, profile in
                         Button(index < 9 ? "\(index + 1)   \(profile.name)" : profile.name) { s.launchProfile(index + 1) }
@@ -708,8 +722,9 @@ struct PanelView: View {
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                     .help("Open Chrome in a profile")
             }
-            // Every preference in one menu; the Chrome button before it is an action, so it stays its own.
+            // Every preference in one menu; Chrome stays apart, being an action.
             Menu {
+                Button("Settings…") { s.openSettings() }
                 Section("Open links in") {
                     Picker("Open links in", selection: $s.browser) {
                         ForEach(Browser.allCases.filter(\.installed), id: \.self) { Text($0.name).tag($0) }
@@ -734,8 +749,7 @@ struct PanelView: View {
             CircleButton(symbol: "keyboard") { withAnimation(.snappy(duration: 0.2)) { s.showKeys.toggle() } }
                 .help("Shortcuts (K)")
             Spacer()
-            // Refresh and quit are rare (R refreshes, and the panel refreshes itself), so they fold behind one button,
-            // which also makes quitting a deliberate two clicks.
+            // Rare (the panel refreshes itself), so folded behind one button, which makes quitting two deliberate clicks.
             if s.showActions {
                 CircleButton(symbol: "arrow.clockwise") { s.fetch() }.help("Refresh")
                     .transition(.scale.combined(with: .opacity))

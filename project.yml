@@ -25,6 +25,7 @@ targets:
     platform: macOS
     sources:
       - path: Sources/Shoji
+      - path: Sources/Shared
       - path: scripts/shoji-hook
         buildPhase: resources
       - path: scripts/shoji.zsh
@@ -41,7 +42,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fi.yan.shoji
-        MARKETING_VERSION: "0.11.0"
+        MARKETING_VERSION: "0.12.0"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         # Merged with the generated keys; holds what has no INFOPLIST_KEY_ setting (the card drag type).
@@ -64,6 +65,7 @@ targets:
     platform: macOS
     sources:
       - path: Sources/Dogbar
+      - path: Sources/Shared
     settings:
       base:
         # dogbar's identity before it joined Shoji, so its defaults (editor, browser, countdown) carry over.
