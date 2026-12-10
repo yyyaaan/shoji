@@ -1,6 +1,6 @@
 # AGENTS.md — Shoji
 
-Shoji is a native macOS app that hosts the user's terminal sessions ("threads") under a Liquid Glass card shelf. Every thread is the user's own shell: they `cd` anywhere and run coding-agent CLIs (`claude`, `codex`) or long-running commands (`docker compose up`, `pnpm dev`), and quit back to the prompt as usual. Shoji shows what's running and what needs the user. It is NOT an editor, diff viewer or file browser (the user keeps Zed / VS Code for those), and NOT an agent client: it never talks to models. **Dogbar**, the menu bar dog, ships inside Shoji.app as its own process (started at login by a LaunchAgent, it outlives Shoji's ⌘Q; its Quit quits both; Shoji's ⌘, opens its Settings) and is the only part that reads web APIs (GitHub, Linear) and the calendar; its reference is `docs/dogbar.md`.
+Shoji is a native macOS app that hosts the user's terminal sessions ("threads") under a Liquid Glass card shelf. Every thread is the user's own shell: they `cd` anywhere and run coding-agent CLIs (`claude`, `codex`) or long-running commands (`docker compose up`, `pnpm dev`), and quit back to the prompt as usual. Shoji shows what's running and what needs the user. It is NOT an editor, diff viewer or file browser (the user keeps Zed / VS Code for those), and NOT an agent client: it never talks to models. **Dogbar**, the menu bar dog, ships inside Shoji.app as its own process (started at login by a LaunchAgent, it outlives Shoji's ⌘Q; its Quit quits both; it shows the one Settings window, Shoji's ⌘, included) and is the only part that reads web APIs (GitHub, Linear) and the calendar; its reference is `docs/dogbar.md`.
 
 Words used everywhere (code, docs, chat): a **thread** is one hosted shell session, whatever runs in it; the **shelf** is the strip of **cards** across the top, one per thread in the user's order, with **bars** splitting it into groups that mean whatever the user wants; a **pane** shows a thread's terminal below the shelf; a card's **mark** (moon or mountain) puts it in one of the user's card groups besides the default, for the number keys (code says mark, since `group` is the bars'); a **mini card** is a narrow shelf card, status and name only; the **compact form** is the same window made narrow (Split View beside an editor): no shelf, one column of one or two panes; the **Hub** (⇧⌘H, the lantern) covers the panes with a card per thread. Mascot: **Hachi**, an Akita who appears on a card and in the window's corner when a thread needs the user.
 
@@ -29,7 +29,7 @@ Sources/Shoji/
   ThirdPartyNotices.txt     SwiftTerm's MIT licence, shown in the About panel
   App/                      ShojiApp (wiring, window, AppDelegate's quit check), MainView (full and compact forms),
                             Shortcuts (catalog + menus), Notifier (Dock badge, notifications), Editor (VS Code / Zed),
-                            DogbarHelper (starts the dog, quit-all, ⌘, to its Settings)
+                            DogbarHelper (starts the dog, quit-all, ⌘, to its Settings), OptionsBridge (applies the options Settings changes)
   Threads/                  ShojiThread, ThreadActivity (runtime status), ThreadStore, PaneLayout (split tree, presets, PaneTiles),
                             ThreadFile, ThreadLaunch, GitBranch, Mock
   Terminal/                 TerminalBackend protocol, SwiftTerm implementation (only place importing SwiftTerm), TerminalSessions
@@ -43,9 +43,10 @@ Sources/Shoji/
   UI/Panes/                 PaneGrid (panes and split handles by frame), PaneView (header, thread dropdown, Split menu), PaneDrop (cards, files and text dropped on a pane),
                             EmptyPane (a closed thread's picker), TerminalHost, QuickTerminal (⌘K, also the mdv reader)
   UI/Hachi/                 HachiPortrait, HachiCorner, AppIcon.icon (spec in docs/design/hachi/README.md)
-Sources/Shared/            compiled into both apps: SharedFiles (memo.md, keys.txt, the support folder), PersonalKeys (the user's shortcut lists)
+Sources/Shared/            compiled into both apps: SharedFiles (memo.md, keys.txt, the support folder), PersonalKeys (the user's shortcut lists),
+                            ShojiOptions (Shoji's options, edited in the dog's Settings)
 Sources/Dogbar/            the menu bar dog, its own app target embedded at Contents/Library/LoginItems (docs/dogbar.md):
-                            main (data, status item, panel controller), panel, settings (window), setup (the user's accounts and folders),
+                            main (data, status item, panel controller), panel, settings (the Settings window: Shoji, Dogbar and Connections tabs), setup (the user's accounts and folders),
                             demo (`--demo` in Debug: invented data for screenshots)
 Tests/ShojiTests/           Swift Testing
 docs/design/                accepted design references (the Hub mockup, artwork sources and their tools)

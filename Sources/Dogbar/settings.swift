@@ -2,9 +2,12 @@ import AppKit
 import EventKit
 import SwiftUI
 
-/// Each field writes straight to Dogbar's defaults; tokens are only checked for, never read here.
+/// Each field writes straight to Dogbar's defaults, or Shoji's for its options; tokens are only checked for, never read here.
+enum SettingsTab: Hashable { case shoji, dogbar, connections }
+
 @MainActor
 final class SettingsModel: ObservableObject {
+    @Published var tab = SettingsTab.shoji
     @Published var owners = "" { didSet { save("githubOwners", list(owners)) } }
     @Published var team = "" { didSet { save("githubTeam", team) } }
     @Published var primaryRepo = "" { didSet { save("primaryRepo", primaryRepo) } }
@@ -17,10 +20,25 @@ final class SettingsModel: ObservableObject {
     @Published private(set) var calendar = EKEventStore.authorizationStatus(for: .event)
     /// The last fetch's errors: a token in the keychain can still be wrong or expired.
     @Published var fetchErrors: (github: String?, linear: String?) = (nil, nil)
+    @Published var hachiOnFinish = true { didSet { setShoji(ShojiOptions.hachiOnFinish, hachiOnFinish) } }
+    @Published var notifyWhenAway = true { didSet { setShoji(ShojiOptions.notifyWhenAway, notifyWhenAway) } }
+    @Published var readsMarkdown = false { didSet { setShoji(ShojiOptions.readsMarkdown, readsMarkdown) } }
+    @Published private(set) var markdownReaderFound = false
+    @Published private(set) var notificationsDenied = false
+    private let shoji = shojiID.flatMap(UserDefaults.init(suiteName:))
     private var loading = false
     var onApply: () -> Void = {}
 
-    init() { reload() }
+    init() {
+        reload()
+        DistributedNotificationCenter.default().addObserver(forName: ShojiOptions.published, object: shojiID, queue: .main) { [weak self] note in
+            let values = note.userInfo as? [String: Bool] ?? [:]
+            MainActor.assumeIsolated {
+                self?.markdownReaderFound = values[ShojiOptions.markdownReaderFound] ?? false
+                self?.notificationsDenied = values[ShojiOptions.notificationsDenied] ?? false
+            }
+        }
+    }
 
     func reload() {
         loading = true
@@ -32,6 +50,12 @@ final class SettingsModel: ObservableObject {
         let clones = UserDefaults.standard.stringArray(forKey: "watchedClones") ?? []
         cloneLeft = clones.first ?? ""
         cloneRight = clones.count > 1 ? clones[1] : ""
+        if let shojiID { CFPreferencesAppSynchronize(shojiID as CFString) }
+        hachiOnFinish = shojiOption(ShojiOptions.hachiOnFinish)
+        notifyWhenAway = shojiOption(ShojiOptions.notifyWhenAway)
+        readsMarkdown = shojiOption(ShojiOptions.readsMarkdown)
+        markdownReaderFound = shoji?.bool(forKey: ShojiOptions.markdownReaderFound) ?? false
+        notificationsDenied = shoji?.bool(forKey: ShojiOptions.notificationsDenied) ?? false
         loading = false
         checkConnections()
     }
@@ -59,6 +83,26 @@ final class SettingsModel: ObservableObject {
         }
     }
 
+    /// Written for a Shoji that isn't running, and posted for one that is.
+    private func setShoji(_ key: String, _ value: Bool) {
+        guard !loading, let shojiID else { return }
+        shoji?.set(value, forKey: key)
+        ShojiOptions.post(ShojiOptions.changed, [key: value], shojiID: shojiID)
+    }
+
+    private func shojiOption(_ key: String) -> Bool {
+        shoji?.object(forKey: key) as? Bool ?? ShojiOptions.defaults[key] ?? false
+    }
+
+    /// Shoji writes this build's hooks at each launch.
+    func copyHooks(_ key: String) {
+        guard let text = shoji?.string(forKey: key) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    func hasHooks(_ key: String) -> Bool { shoji?.string(forKey: key) != nil }
+
     private func list(_ text: String) -> [String] {
         text.split(whereSeparator: { $0 == "," || $0.isWhitespace }).map(String.init)
     }
@@ -83,8 +127,76 @@ final class SettingsModel: ObservableObject {
 
 struct SettingsView: View {
     @ObservedObject var m: SettingsModel
+    @ObservedObject var s: Store
 
     var body: some View {
+        TabView(selection: $m.tab) {
+            shojiTab.tabItem { Label("Shoji", systemImage: "macwindow") }.tag(SettingsTab.shoji)
+            dogbarTab.tabItem { Label("Dogbar", systemImage: "dog") }.tag(SettingsTab.dogbar)
+            connectionsTab.tabItem { Label("Connections", systemImage: "link") }.tag(SettingsTab.connections)
+        }
+        .frame(width: 520, height: 720)
+    }
+
+    private var shojiTab: some View {
+        Form {
+            Section {
+                Toggle("Show Hachi when an agent finishes", isOn: $m.hachiOnFinish)
+                if m.notificationsDenied {
+                    HStack {
+                        Text("Notify me when Shoji is away")
+                        Spacer()
+                        state(false, "", "Not allowed")
+                        Button("Open System Settings") {
+                            if let shojiID, let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(shojiID)") {
+                                NSWorkspace.shared.open(url)
+                            }
+                        }
+                    }
+                } else {
+                    Toggle("Notify me when Shoji is away", isOn: $m.notifyWhenAway)
+                }
+            } header: {
+                Text("Hachi")
+            } footer: {
+                Text("Hachi always comes when an agent needs you; with the first on, also when one finishes and you haven't looked. Notifications come while Shoji's window is out of sight.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Read Markdown with mdv", isOn: $m.readsMarkdown)
+                    .disabled(!m.markdownReaderFound)
+            } header: {
+                Text("Markdown")
+            } footer: {
+                Text(m.markdownReaderFound
+                     ? "⌘-click a .md path in a pane to read it in a floating window; off, it opens as before."
+                     : "Needs mdv on your login shell's PATH; Shoji looks for it when it starts.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                hooksRow("Claude Code", ShojiOptions.claudeContainerHooks)
+                hooksRow("Codex", ShojiOptions.codexContainerHooks)
+            } header: {
+                Text("Agents in containers")
+            } footer: {
+                Text("Status from an agent in a devcontainer or `docker exec`: paste Claude Code's into the container's ~/.claude/settings.json, Codex's above the first table in its ~/.codex/config.toml.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func hooksRow(_ agent: String, _ key: String) -> some View {
+        HStack {
+            Text("\(agent) hooks")
+            Spacer()
+            Button("Copy") { m.copyHooks(key) }
+                .disabled(!m.hasHooks(key))
+                .help(m.hasHooks(key) ? "" : "Open Shoji once first")
+        }
+    }
+
+    private var connectionsTab: some View {
         Form {
             Section {
                 connection("GitHub", account: "github", connected: m.github, error: m.fetchErrors.github, what: "a classic token with the repo and read:org scopes",
@@ -97,9 +209,6 @@ struct SettingsView: View {
             } footer: {
                 Text("Tokens stay in your keychain; Dogbar only reads them.").foregroundStyle(.secondary)
             }
-            Section("Show") {
-                ForEach(Part.allCases, id: \.self) { Toggle($0.title, isOn: m.shows($0)) }
-            }
             Section {
                 TextField("Owners", text: $m.owners, prompt: Text("orgs and accounts, by commas"))
                 TextField("Team", text: $m.team, prompt: Text("org/team"))
@@ -111,6 +220,26 @@ struct SettingsView: View {
             }
             Section("Linear") {
                 TextField("Workspace", text: $m.linearWorkspace, prompt: Text("the name after linear.app/"))
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var dogbarTab: some View {
+        Form {
+            Section("Show") {
+                ForEach(Part.allCases, id: \.self) { Toggle($0.title, isOn: m.shows($0)) }
+            }
+            Section("Panel") {
+                Picker("Open links in", selection: $s.browser) {
+                    ForEach(Browser.allCases.filter(\.installed), id: \.self) { Text($0.name).tag($0) }
+                }
+                Picker("Open worktrees in", selection: $s.editor) {
+                    ForEach(Editor.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
+                Picker("Meeting countdown", selection: $s.countdown) {
+                    ForEach(Countdown.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
             }
             Section {
                 HStack {
@@ -133,7 +262,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 500, height: 680)
     }
 
     /// Never colour alone.
@@ -215,5 +343,5 @@ struct SettingsView: View {
 }
 
 #Preview {
-    SettingsView(m: SettingsModel())
+    SettingsView(m: SettingsModel(), s: Store())
 }

@@ -6,15 +6,12 @@ struct ShojiApp: App {
     @State private var store: ThreadStore
     @State private var sessions: TerminalSessions
     @State private var scratchpad: Scratchpad
-    @State private var notifier: Notifier?
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     private let hookServer: HookServer?
 
     /// Unit tests and previews host the app binary; they must not spawn shells or take the socket.
     private static let isHeadless = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         || ProcessInfo.processInfo.environment["XCODE_RUNNING_FOR_PREVIEWS"] == "1"
-
-    private static let hachiOnFinishKey = "hachiOnFinish"
 
     /// Debug builds get their own folder, so a dev build never touches the installed app's threads or socket.
     private static var supportFolder: URL { SharedFiles.folder }
@@ -27,7 +24,7 @@ struct ShojiApp: App {
             let fileURL = Self.supportFolder.appending(path: "threads.json")
             let saved = ThreadFile.load(from: fileURL)
             store = ThreadStore(threads: saved?.threads ?? [], layout: saved?.layout ?? PaneLayout(), fileURL: fileURL)
-            store.hachiOnFinish = UserDefaults.standard.object(forKey: Self.hachiOnFinishKey) as? Bool ?? true
+            store.hachiOnFinish = UserDefaults.standard.object(forKey: ShojiOptions.hachiOnFinish) as? Bool ?? true
         }
         if !Self.isHeadless { SharedFiles.prepareMemo() }
         let scratchpad = Scratchpad(fileURL: Self.isHeadless ? nil : SharedFiles.memo)
@@ -44,12 +41,13 @@ struct ShojiApp: App {
         let socketPath = Self.isHeadless ? "" : Self.supportFolder.appending(path: "hook.sock").path(percentEncoded: false)
         hookServer = Self.isHeadless ? nil : Self.startHookServer(at: socketPath, feeding: store)
         _store = State(initialValue: store)
-        _notifier = State(initialValue: Self.isHeadless ? nil : Notifier(store: store))
         let context = LaunchContext.current(socketPath: socketPath, supportFolder: Self.isHeadless ? FileManager.default.temporaryDirectory : Self.supportFolder)
         let sessions = TerminalSessions(store: store, context: context)
         _sessions = State(initialValue: sessions)
         if !Self.isHeadless {
             DogbarHelper.start()
+            // The listener's block keeps the notifier alive.
+            OptionsBridge.listen(store: store, notifier: Notifier(store: store))
             AppDelegate.store = store
             AppDelegate.sessions = sessions
             sessions.lookForMarkdownReader()
@@ -64,14 +62,14 @@ struct ShojiApp: App {
                 .environment(scratchpad)
                 .onChange(of: store.threads.map(\.id), initial: true) { sessions.sync() }
                 .onChange(of: store.hachiOnFinish) { _, isOn in
-                    if !Self.isHeadless { UserDefaults.standard.set(isOn, forKey: Self.hachiOnFinishKey) }
+                    if !Self.isHeadless { UserDefaults.standard.set(isOn, forKey: ShojiOptions.hachiOnFinish) }
                 }
         }
         .defaultSize(width: 1360, height: 860)
         .windowResizability(.contentMinSize)
         .windowStyle(.hiddenTitleBar)
         .windowBackgroundDragBehavior(.enabled)
-        .commands { ShojiCommands(store: store, sessions: sessions, scratchpad: scratchpad, notifier: notifier) }
+        .commands { ShojiCommands(store: store, sessions: sessions, scratchpad: scratchpad) }
     }
 
     private static func startHookServer(at path: String, feeding store: ThreadStore) -> HookServer? {

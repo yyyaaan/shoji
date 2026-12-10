@@ -12,7 +12,6 @@ final class TerminalSessions {
     private(set) var popup: Popup?
     /// `mdv` is on the login shell's PATH (View › Read Markdown with mdv).
     var markdownReaderFound = false
-    static let readsMarkdownKey = "readsMarkdownWithMdv"
     /// The global text level (⌘+ / ⌘−); threads offset from it.
     @ObservationIgnored var textZoom = 1.0 {
         didSet { applyTextSizes() }
@@ -133,7 +132,7 @@ final class TerminalSessions {
 
     /// ⌘-click on a Markdown file: mdv reads it in the popup's window when View › Read Markdown with mdv is on.
     func readMarkdown(_ link: String, in folder: String) -> Bool {
-        guard markdownReaderFound, UserDefaults.standard.bool(forKey: Self.readsMarkdownKey),
+        guard markdownReaderFound, UserDefaults.standard.bool(forKey: ShojiOptions.readsMarkdown),
               let path = Self.markdownPath(for: link, in: folder)
         else { return false }
         openReader(path)
@@ -179,11 +178,12 @@ final class TerminalSessions {
         backend.start(thread.launch(running: "mdv -images always -- \(path.shellQuoted)", in: context))
     }
 
-    /// Asks the login shell once, in the background, so the menu knows whether mdv is there.
+    /// Asks the login shell once, in the background, so Settings knows whether mdv is there.
     func lookForMarkdownReader() {
         let context = context
         Task {
             markdownReaderFound = await Task.detached { context.finds("mdv") }.value
+            OptionsBridge.publish(ShojiOptions.markdownReaderFound, markdownReaderFound)
         }
     }
 

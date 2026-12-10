@@ -54,7 +54,7 @@ final class Store: ObservableObject {
     @Published var linearConnected = true
     var onChange: () -> Void = {}
     var dismiss: () -> Void = {}
-    var openSettings: () -> Void = {}
+    var openSettings: (SettingsTab) -> Void = { _ in }
 
     var visible: [[PR]] { groups.map { $0.filter { !ignored.contains($0.slug) } } }
     var counts: [Int] { visible.map(\.count) }
@@ -132,7 +132,7 @@ final class Store: ObservableObject {
     func ignore(_ pr: PR) { ignored.insert(pr.slug); saveIgnored(ignored); onChange() }
     func restore(_ slug: String) { ignored.remove(slug); saveIgnored(ignored); onChange() }
     func toggle(_ group: Int) { if filter.contains(group) { filter.remove(group) } else { filter.insert(group) } }
-    /// 1-based, as numbered in the Chrome module and the footer menu.
+    /// 1-based, as numbered in the Chrome module and the footer's profile menu.
     func launchProfile(_ number: Int) {
         guard chromeProfiles.indices.contains(number - 1) else { return }
         chromeProfiles[number - 1].launch()
@@ -145,6 +145,13 @@ final class Store: ObservableObject {
         NSAppleScript(source: "tell application \"Finder\"\nmake new Finder window\nactivate\nend tell")?.executeAndReturnError(&error)
         if error != nil { NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser) }
         dismiss()
+    }
+
+    /// macOS brings Shoji forward only if the dog yields to it.
+    func openShoji() {
+        dismiss()
+        if let shojiID { NSApp.yieldActivation(toApplicationWithBundleIdentifier: shojiID) }
+        NSWorkspace.shared.openApplication(at: shojiURL, configuration: NSWorkspace.OpenConfiguration())
     }
 
     func openMemoInTextEdit() {
@@ -224,13 +231,20 @@ struct HoverRow<Content: View>: View {
 
 struct CircleButton: View {
     let symbol: String
+    var icon: NSImage?
     var size: CGFloat = 34
     var action: () -> Void = {}
     private let hover = State(initialValue: false)
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol).font(.system(size: size * 0.38, weight: .semibold))
+            Group {
+                if let icon {
+                    Image(nsImage: icon).resizable().frame(width: size * 0.62, height: size * 0.62)
+                } else {
+                    Image(systemName: symbol).font(.system(size: size * 0.38, weight: .semibold))
+                }
+            }
                 .frame(width: size, height: size)
                 .background(Circle().fill(Color.primary.opacity(hover.wrappedValue ? 0.08 : 0)))
                 .modifier(Card(shape: Circle()))
@@ -412,7 +426,7 @@ struct PanelView: View {
         .module()
         .contentShape(Rectangle())
         .onTapGesture {
-            if linearOn && !s.linearConnected { s.openSettings() } else if linearOn, let url = linearInboxURL { s.open(url) }
+            if linearOn && !s.linearConnected { s.openSettings(.connections) } else if linearOn, let url = linearInboxURL { s.open(url) }
         }
         .help(linearOn ? s.linearConnected ? s.linearError ?? "Linear inbox" : "Connect Linear in Settings" : "")
     }
@@ -489,7 +503,7 @@ struct PanelView: View {
         .module(10)
         .contentShape(Rectangle())
         .onTapGesture {
-            guard s.calendarAllowed else { return s.openSettings() }
+            guard s.calendarAllowed else { return s.openSettings(.connections) }
             NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app"))
             s.dismiss()
         }
@@ -499,7 +513,7 @@ struct PanelView: View {
     private var prList: some View {
         VStack(alignment: .leading, spacing: 4) {
             if Part.github.isOn && !s.githubConnected {
-                HoverRow(action: { s.openSettings() }) { notConnected("GitHub").font(.system(size: 12)) }
+                HoverRow(action: { s.openSettings(.connections) }) { notConnected("GitHub").font(.system(size: 12)) }
                     .help("Connect GitHub in Settings")
             } else if Part.github.isOn {
                 prContent
@@ -726,42 +740,22 @@ struct PanelView: View {
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                     .help("Open Chrome in a profile")
             }
-            // Every preference in one menu; Chrome stays apart, being an action.
-            Menu {
-                Button("Settings…") { s.openSettings() }
-                Section("Open links in") {
-                    Picker("Open links in", selection: $s.browser) {
-                        ForEach(Browser.allCases.filter(\.installed), id: \.self) { Text($0.name).tag($0) }
-                    }
-                    .pickerStyle(.inline).labelsHidden()
-                }
-                Section("Open worktrees in") {
-                    Picker("Open worktrees in", selection: $s.editor) {
-                        ForEach(Editor.allCases, id: \.self) { Text($0.name).tag($0) }
-                    }
-                    .pickerStyle(.inline).labelsHidden()
-                }
-                Section("Meeting countdown") {
-                    Picker("Meeting countdown", selection: $s.countdown) {
-                        ForEach(Countdown.allCases, id: \.self) { Text($0.name).tag($0) }
-                    }
-                    .pickerStyle(.inline).labelsHidden()
-                }
-            } label: { CircleButton(symbol: "slider.horizontal.3") }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
-                .help("Links in \(s.browser.name), worktrees in \(s.editor.name), countdown \(s.countdown.name.lowercased())")
+            CircleButton(symbol: "macwindow", icon: NSWorkspace.shared.icon(forFile: shojiURL.path(percentEncoded: false))) { s.openShoji() }
+                .help("Shoji (S)")
             CircleButton(symbol: "keyboard") { withAnimation(.snappy(duration: 0.2)) { s.showKeys.toggle() } }
                 .help("Shortcuts (K)")
             Spacer()
             // Rare (the panel refreshes itself), so folded behind one button, which makes quitting two deliberate clicks.
             if s.showActions {
+                CircleButton(symbol: "gearshape") { s.openSettings(.dogbar) }.help("Settings (⌘,)")
+                    .transition(.scale.combined(with: .opacity))
                 CircleButton(symbol: "arrow.clockwise") { s.fetch() }.help("Refresh")
                     .transition(.scale.combined(with: .opacity))
                 CircleButton(symbol: "power") { s.dismiss(); quitAll() }.help("Quit Dogbar and Shoji")
                     .transition(.scale.combined(with: .opacity))
             } else {
                 CircleButton(symbol: "ellipsis") { withAnimation(.snappy(duration: 0.2)) { s.showActions = true } }
-                    .help("Refresh, quit")
+                    .help("Settings, refresh, quit")
                     .transition(.scale.combined(with: .opacity))
             }
         }

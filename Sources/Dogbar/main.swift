@@ -597,13 +597,15 @@ func withCountdown(_ dog: NSImage, _ indicator: NSImage) -> NSImage {
 
 // MARK: - App
 
+/// The dog lives inside Shoji.app at Contents/Library/LoginItems/Dogbar.app, so a Debug dog finds the Debug Shoji.
+let shojiURL = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
+    .deletingLastPathComponent().deletingLastPathComponent()
+let shojiID = Bundle(url: shojiURL)?.bundleIdentifier
+
 /// Shoji quits first, so its busy check can still say no; only a quit that goes through takes the dog.
 @MainActor
 func quitAll() {
-    // Inside Shoji.app at Contents/Library/LoginItems/Dogbar.app.
-    let shojiURL = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent()
-    guard let id = Bundle(url: shojiURL)?.bundleIdentifier,
+    guard let id = shojiID,
           let shoji = NSRunningApplication.runningApplications(withBundleIdentifier: id).first
     else { return NSApp.terminate(nil) }
     // So a "Quit Shoji?" question shows where you are.
@@ -633,14 +635,14 @@ final class DogBar: NSObject, NSApplicationDelegate {
         statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         store.onChange = { [weak self] in self?.render() }
         store.dismiss = { [weak self] in self?.close() }
-        store.openSettings = { [weak self] in self?.showSettings() }
+        store.openSettings = { [weak self] in self?.showSettings($0) }
         settings.onApply = { [weak self] in self?.applySettings() }
         NSApp.mainMenu = editMenu()
         // From Shoji's ⌘,. A dog Shoji had to start gets `--settings` instead.
         DistributedNotificationCenter.default().addObserver(forName: .init("dev.dogbar.openSettings"), object: Bundle.main.bundleIdentifier, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.showSettings() }
+            MainActor.assumeIsolated { self?.showSettings(.shoji) }
         }
-        if CommandLine.arguments.contains("--settings") { DispatchQueue.main.async { self.showSettings() } }
+        if CommandLine.arguments.contains("--settings") { DispatchQueue.main.async { self.showSettings(.shoji) } }
         render()
         store.fetch()
         registerHotKey()
@@ -821,7 +823,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
         if event.modifierFlags.contains(.command) {
             switch key {
             case "c": store.copyCursorLink()
-            case ",": showSettings()
+            case ",": showSettings(.dogbar)
             default: return false
             }
             return true
@@ -841,6 +843,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
             case "k": withAnimation(.snappy(duration: 0.2)) { store.showKeys.toggle() }
             case "r": store.fetch()
             case "f": store.newFinderWindow()
+            case "s": store.openShoji()
             case "m" where Part.memo.isOn: withAnimation(.snappy(duration: 0.2)) { store.showMemo.toggle() }
             default: return false
             }
@@ -849,13 +852,15 @@ final class DogBar: NSObject, NSApplicationDelegate {
     }
 
     /// An accessory app has to activate for its window to take the keyboard. Closing applies the changes.
-    func showSettings() {
+    /// Shoji's ⌘, opens the Shoji tab; the dog's ⌘, and gear the Dogbar tab; a part not connected, Connections.
+    func showSettings(_ tab: SettingsTab) {
         close()
+        settings.tab = tab
         settings.reload()
         settings.fetchErrors = (store.error, store.linearError)
         if settingsWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(m: settings)))
-            window.title = "Dogbar Settings"
+            let window = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(m: settings, s: store)))
+            window.title = "Shoji Settings"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.center()
