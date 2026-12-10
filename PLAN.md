@@ -4,9 +4,9 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 
 ## Status
 
-- **Released:** v0.12.0: Dogbar, the menu bar dog, inside Shoji.app as its own process, with its Settings (⌘,), one memo with the scratchpad, and shortcut lists in ⌘/; the user's checks are under Now.
-- **In progress (`calendar-prompt`, v0.13.0):** the calendar prompt (macOS asks on Shoji's behalf, so Shoji's Info.plist carries the usage text); Shoji Settings with Shoji, Dogbar and Connections tabs, taking Shoji's options from the menus and the dog's footer choices; the dog's footer opens Shoji (S). The user checked the calendar, the options, the pickers and the footer.
-- **Next up:** the three-tab check under Now, then merging publishes v0.13.0 and its DMG.
+- **Released:** v0.13.0 (publishing from #16): the calendar prompt (macOS asks on Shoji's behalf, so Shoji's Info.plist carries the usage text); Shoji Settings with Shoji, Dogbar and Connections tabs, taking Shoji's options from the menus and the dog's footer choices; the dog's footer opens Shoji (S).
+- **In progress (`settings-refresh`, v0.13.1):** Settings asks a running Shoji for a fresh state whenever its window comes forward, so a notifications no undone in System Settings shows without bringing Shoji forward; menu names left in comments and design notes now point to Settings › Shoji.
+- **Next up:** the checks under Now, then merging publishes v0.13.1 and its DMG.
 - **Blockers:** none.
 
 ## Tasks
@@ -14,6 +14,7 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 Priorities follow the user's wishes. Keep items one line, small enough for one PR.
 
 ### Now (the user's checks)
+- [ ] Settings › Shoji after a notifications no: allow Shoji in System Settings, click back into Settings, and the toggle returns (Shoji running, not brought forward)
 - [ ] Settings in three tabs: a "not connected" note or the calendar tile opens Connections, the dog's ⌘, and gear open Dogbar, Shoji's ⌘, opens Shoji; each tab fits the window
 - [ ] One memo after the install (quit Shoji first, or restart it right after; a note that seems missing is in `scratchpad.txt`): the first launch joins the old scratchpad and dogbar memo into `memo.md`; an edit in the dog's Memo shows in an open ⇧⌘K window, and one in ⇧⌘K shows the next time the dog opens
 - [ ] ⌘/ shows your lists and the dog's keys on the right; "Edit your lists" (or Settings › Dogbar › Your shortcuts) opens `keys.txt`, and an edit shows in the sheet's next opening and the dog's K
