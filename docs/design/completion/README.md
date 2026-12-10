@@ -1,6 +1,6 @@
 # Quiet finish
 
-An agent turn that finishes while you aren't looking (`activity.status == .done && activity.isUnseen`) gets quiet ivory chrome and a soft static halo, whether or not Threads › Show Hachi When an Agent Finishes brings Hachi too. Needs-you keeps orange and its exclamation; done keeps its checkmark and elapsed time.
+An agent turn that finishes while you aren't looking (`activity.status == .done && activity.isUnseen`) gets quiet ivory chrome and a soft static halo, whether or not Settings › Shoji › Show Hachi when an agent finishes brings Hachi too. Needs-you keeps orange and its exclamation; done keeps its checkmark and elapsed time.
 
 ## Treatment (points at 100%, times Interface Size)
 

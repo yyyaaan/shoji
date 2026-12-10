@@ -12,6 +12,8 @@ enum OptionsBridge {
         DistributedNotificationCenter.default().addObserver(forName: ShojiOptions.changed, object: shojiID, queue: .main) { note in
             let values = note.userInfo as? [String: Bool] ?? [:]
             MainActor.assumeIsolated {
+                // No values: Settings came forward and asks for a fresh state (a no undone in System Settings).
+                if values.isEmpty { notifier?.refreshPermission() }
                 for (key, value) in values {
                     switch key {
                     case ShojiOptions.hachiOnFinish: store.hachiOnFinish = value

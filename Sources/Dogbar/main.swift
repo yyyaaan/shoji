@@ -867,6 +867,9 @@ final class DogBar: NSObject, NSApplicationDelegate {
             NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.applySettings() }
             }
+            NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.settings.askShoji() }
+            }
             settingsWindow = window
         }
         NSApp.activate()

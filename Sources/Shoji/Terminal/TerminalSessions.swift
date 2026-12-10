@@ -10,7 +10,7 @@ final class TerminalSessions {
     private(set) var backends: [UUID: any TerminalBackend] = [:]
     /// The ⌘K quick terminal, or mdv reading a file, while it's open.
     private(set) var popup: Popup?
-    /// `mdv` is on the login shell's PATH (View › Read Markdown with mdv).
+    /// `mdv` is on the login shell's PATH (Settings › Shoji › Read Markdown with mdv).
     var markdownReaderFound = false
     /// The global text level (⌘+ / ⌘−); threads offset from it.
     @ObservationIgnored var textZoom = 1.0 {
@@ -130,7 +130,7 @@ final class TerminalSessions {
         return true
     }
 
-    /// ⌘-click on a Markdown file: mdv reads it in the popup's window when View › Read Markdown with mdv is on.
+    /// ⌘-click on a Markdown file: mdv reads it in the popup's window when Settings › Shoji › Read Markdown with mdv is on.
     func readMarkdown(_ link: String, in folder: String) -> Bool {
         guard markdownReaderFound, UserDefaults.standard.bool(forKey: ShojiOptions.readsMarkdown),
               let path = Self.markdownPath(for: link, in: folder)

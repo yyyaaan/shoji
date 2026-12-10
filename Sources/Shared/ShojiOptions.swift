@@ -13,7 +13,7 @@ enum ShojiOptions {
 
     static let defaults: [String: Bool] = [hachiOnFinish: true, notifyWhenAway: true, readsMarkdown: false]
 
-    /// Dog to Shoji: `userInfo` holds the changed options; the object is Shoji's bundle ID.
+    /// Dog to Shoji: `userInfo` holds the changed options, or nothing to ask for `published`; the object is Shoji's bundle ID.
     static let changed = Notification.Name("fi.yan.shoji.optionsChanged")
     /// Shoji to the dog: `userInfo` holds `markdownReaderFound` and `notificationsDenied`; the object is Shoji's bundle ID.
     static let published = Notification.Name("fi.yan.shoji.optionsPublished")
