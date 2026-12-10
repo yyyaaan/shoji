@@ -78,7 +78,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     /// Settings shows a link to System Settings instead of the toggle after a no.
-    private func refreshPermission() {
+    func refreshPermission() {
         Task {
             let denied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
             OptionsBridge.publish(ShojiOptions.notificationsDenied, denied)

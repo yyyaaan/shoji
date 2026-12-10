@@ -101,6 +101,11 @@ final class SettingsModel: ObservableObject {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
+    /// A running Shoji answers with `published`.
+    func askShoji() {
+        if let shojiID { ShojiOptions.post(ShojiOptions.changed, [:], shojiID: shojiID) }
+    }
+
     func hasHooks(_ key: String) -> Bool { shoji?.string(forKey: key) != nil }
 
     private func list(_ text: String) -> [String] {
