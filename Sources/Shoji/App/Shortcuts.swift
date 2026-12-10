@@ -51,7 +51,7 @@ extension Shortcut {
     static let paneZoomOut = Shortcut(title: "Smaller Text in Pane", key: "-", modifiers: [.command, .option], keyLabel: "−")
     static let paneActualSize = Shortcut(title: "Pane Text Like Others", key: "0", modifiers: [.command, .option])
     static let showShortcuts = Shortcut(title: "Keyboard Shortcuts", key: "/")
-    static let dogbarSettings = Shortcut(title: "Dogbar Settings…", key: ",")
+    static let settings = Shortcut(title: "Settings…", key: ",")
     static let hub = Shortcut(title: "Hub", key: "h", modifiers: [.command, .shift], hint: "Esc goes back")
 
     // Handled inside the terminal; listed for reference only.
@@ -75,7 +75,7 @@ struct ShortcutSection: Identifiable {
         ],
         [
             ShortcutSection(title: "Arrange", symbol: "square.grid.2x2", shortcuts: [.singlePane, .twoColumns, .threePanes, .grid]),
-            ShortcutSection(title: "View", symbol: "textformat.size", shortcuts: [.hub, .zoomIn, .zoomOut, .actualSize, .paneZoomIn, .paneZoomOut, .paneActualSize, .showShortcuts, .dogbarSettings]),
+            ShortcutSection(title: "View", symbol: "textformat.size", shortcuts: [.hub, .zoomIn, .zoomOut, .actualSize, .paneZoomIn, .paneZoomOut, .paneActualSize, .showShortcuts, .settings]),
             ShortcutSection(title: "In a terminal", symbol: "terminal", shortcuts: [.newline, .copy, .paste, .openLink]),
         ],
     ]
@@ -89,10 +89,8 @@ struct ShojiCommands: Commands {
     let store: ThreadStore
     let sessions: TerminalSessions
     let scratchpad: Scratchpad
-    let notifier: Notifier?
     @AppStorage(TextZoom.storageKey) private var textZoom = 1.0
     @AppStorage(InterfaceSize.storageKey) private var interfaceSize = 1.0
-    @AppStorage(TerminalSessions.readsMarkdownKey) private var readsMarkdown = false
     @FocusedBinding(\.showsShortcuts) private var showsShortcuts
 
     var body: some Commands {
@@ -101,7 +99,7 @@ struct ShojiCommands: Commands {
         }
 
         CommandGroup(replacing: .appSettings) {
-            button(.dogbarSettings) { DogbarHelper.openSettings() }
+            button(.settings) { DogbarHelper.openSettings() }
         }
 
         CommandGroup(replacing: .newItem) {
@@ -168,24 +166,6 @@ struct ShojiCommands: Commands {
                         .disabled(store.focusedThreadId == nil)
                 }
             }
-            Divider()
-            ForEach([("Copy Claude Code Hooks for Containers", ContainerHooks.claudeSettings), ("Copy Codex Hooks for Containers", ContainerHooks.codexConfig)], id: \.0) { title, text in
-                Button(title) {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(text, forType: .string)
-                }
-            }
-            Toggle("Show Hachi When an Agent Finishes", isOn: Bindable(store).hachiOnFinish)
-            if let notifier {
-                if notifier.isDenied {
-                    Button("Allow Notifications in System Settings…") {
-                        let id = Bundle.main.bundleIdentifier ?? ""
-                        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)")!)
-                    }
-                } else {
-                    Toggle("Notify Me When Shoji Is Away", isOn: Binding { notifier.isOn } set: { notifier.setOn($0) })
-                }
-            }
         }
 
         CommandMenu("Panes") {
@@ -233,10 +213,6 @@ struct ShojiCommands: Commands {
                 button(.paneActualSize) { store.focusedThreadId.map { store.stepTextSize(of: $0, by: nil, global: textZoom) } }
             }
             .disabled(store.focusedThreadId == nil)
-            Divider()
-            // ⌘-click a .md path; greyed out until the login shell finds mdv.
-            Toggle("Read Markdown with mdv", isOn: $readsMarkdown)
-                .disabled(!sessions.markdownReaderFound)
             Divider()
         }
 

@@ -1,0 +1,25 @@
+import Foundation
+
+/// Shoji's options live in Shoji's defaults but are edited in Settings, the dog's window. The dog writes them there (for a Shoji
+/// not running) and posts `changed` with the values, which a running Shoji applies; Shoji publishes what the window shows.
+enum ShojiOptions {
+    static let hachiOnFinish = "hachiOnFinish"
+    static let notifyWhenAway = "notifyWhenAway"
+    static let readsMarkdown = "readsMarkdownWithMdv"
+    static let markdownReaderFound = "markdownReaderFound"
+    static let notificationsDenied = "notificationsDenied"
+    static let claudeContainerHooks = "claudeContainerHooks"
+    static let codexContainerHooks = "codexContainerHooks"
+
+    static let defaults: [String: Bool] = [hachiOnFinish: true, notifyWhenAway: true, readsMarkdown: false]
+
+    /// Dog to Shoji: `userInfo` holds the changed options; the object is Shoji's bundle ID.
+    static let changed = Notification.Name("fi.yan.shoji.optionsChanged")
+    /// Shoji to the dog: `userInfo` holds `markdownReaderFound` and `notificationsDenied`; the object is Shoji's bundle ID.
+    static let published = Notification.Name("fi.yan.shoji.optionsPublished")
+
+    /// The values travel in the notification: one process's defaults can lag another's write.
+    static func post(_ name: Notification.Name, _ values: [String: Bool], shojiID: String) {
+        DistributedNotificationCenter.default().postNotificationName(name, object: shojiID, userInfo: values, deliverImmediately: true)
+    }
+}

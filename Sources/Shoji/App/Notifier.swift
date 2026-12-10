@@ -5,11 +5,7 @@ import UserNotifications
 /// Dock badge and macOS notifications for threads that want you while Shoji's window is out of sight.
 @MainActor @Observable
 final class Notifier: NSObject, UNUserNotificationCenterDelegate {
-    private static let storageKey = "notifyWhenAway"
-
     private(set) var isOn: Bool
-    /// Denied in System Settings; the menu links there instead of the toggle.
-    private(set) var isDenied = false
 
     @ObservationIgnored private let store: ThreadStore
     /// So only newcomers are announced.
@@ -17,7 +13,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     init(store: ThreadStore) {
         self.store = store
-        isOn = UserDefaults.standard.object(forKey: Self.storageKey) as? Bool ?? true
+        isOn = UserDefaults.standard.object(forKey: ShojiOptions.notifyWhenAway) as? Bool ?? true
         known = Set(store.wantingYou.map(\.id))
         super.init()
         UNUserNotificationCenter.current().delegate = self
@@ -33,7 +29,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     func setOn(_ isOn: Bool) {
         self.isOn = isOn
-        UserDefaults.standard.set(isOn, forKey: Self.storageKey)
+        UserDefaults.standard.set(isOn, forKey: ShojiOptions.notifyWhenAway)
         if isOn { requestPermission() }
     }
 
@@ -81,9 +77,11 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
+    /// Settings shows a link to System Settings instead of the toggle after a no.
     private func refreshPermission() {
         Task {
-            isDenied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+            let denied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
+            OptionsBridge.publish(ShojiOptions.notificationsDenied, denied)
         }
     }
 

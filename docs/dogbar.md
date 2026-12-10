@@ -21,11 +21,11 @@ Click the dog or press **⌃⌥D** anywhere. Control Center style modules, top t
 - **Worktrees:** every `<repo>/<branch>` under the worktrees folder, newest first; Linear branch names (`eng-1234-fix-late-upload`) show their issue number and a readable title. A click opens it in Zed, a Zed thread (`zed <dir>`, following Zed's `cli_default_open_behavior`) or VS Code.
 - **Memo:** one note, shared with Shoji's scratchpad (⇧⌘K), shown as inline Markdown; ↩ or a click edits the raw text, Esc leaves. TextEdit opens the file.
 - **Keys** (K): your shortcut lists, then the dog's own; see Shortcut lists.
-- **Footer:** Chrome profiles, a menu with Settings… and the quick choices (links in which browser, worktrees in which editor, countdown design), Keys, and `…` for refresh and quit.
+- **Footer:** Chrome profiles, Shoji (its icon: brings Shoji forward, starting it if needed), Keys, and `…` for Settings, refresh and quit.
 
 Esc, a click outside, the dog again or a Space switch closes it; it updates in place while open.
 
-**Keys while open:** ↑↓ move through PRs then worktrees, ↩ opens, ⌘C copies the link, 1 2 3 toggle the filters, W worktrees, M memo, K keys, C then a digit opens Chrome in that profile, F a new Finder window, R refreshes, ⌘, Settings, Esc closes.
+**Keys while open:** ↑↓ move through PRs then worktrees, ↩ opens, ⌘C copies the link, 1 2 3 toggle the filters, W worktrees, M memo, K keys, C then a digit opens Chrome in that profile, F a new Finder window, S Shoji, R refreshes, ⌘, Settings, Esc closes.
 
 **Quit** asks Shoji to quit (the distributed notification `fi.yan.shoji.quitAll`), so Shoji can still ask about anything running; Shoji takes the dog along only if its own quit goes through. With no Shoji running, the dog just quits.
 
@@ -35,12 +35,17 @@ From 20 minutes before a meeting a small countdown leads the dog in the menu bar
 
 ## Settings
 
-**⌘,** in the panel or in Shoji, or Settings… in the footer menu. Its empty state is the first-run guide.
+**⌘,** in the panel or in Shoji, or Settings in the footer's `…`. One window, Shoji Settings, with three tabs: **Shoji** (Hachi on finishes, notifications, mdv, the container hooks to copy; see `ShojiOptions`), **Dogbar** and **Connections** (below). Shoji's ⌘, opens Shoji, the dog's ⌘, and gear Dogbar, a "not connected" note or the calendar tile Connections, whose empty state is the first-run guide.
 
-- **Connections:** GitHub and Linear read Connected, Not connected, or Token found when the last fetch failed (with its error), the last two with the line to store a token, a link to make one, and Check Again. Calendar reads Allowed, Allow… while macOS hasn't asked, or Open System Settings after a no (macOS asks only once).
+**Connections** tab:
+- **GitHub, Linear and Calendar:** GitHub and Linear read Connected, Not connected, or Token found when the last fetch failed (with its error), the last two with the line to store a token, a link to make one, and Check Again. Calendar reads Allowed, Allow… while macOS hasn't asked, or Open System Settings after a no (macOS asks only once).
+- **GitHub, Linear:** owners, team, primary repo and workspace, the setup below.
+
+**Dogbar** tab:
 - **Show:** each part on or off: GitHub review queue (tiles, list, collar), Linear, meeting and countdown, worktrees, memo, clone branches. A part switched off isn't fetched.
+- **Panel:** links in which browser, worktrees in which editor, the countdown design.
 - **Your shortcuts:** opens `keys.txt` in TextEdit.
-- **GitHub, Linear, Folders:** the setup below.
+- **Folders:** the worktrees folder and the two watched clones, the setup below.
 
 **Not connected is not an error:** the part's place stays empty but for one quiet note ("GitHub not connected"), which opens Settings. The `!` dog is only for a failed fetch.
 
@@ -55,7 +60,7 @@ Your accounts and folders are never in the code. They live in Dogbar's defaults 
 | `worktreesFolder` | string | holds `<repo>/<branch>` worktrees (`~` allowed) | no worktrees row |
 | `watchedClones` | array | clones whose branch shows, first two | no branch line |
 | `showGithub` … `showBranches` | bool | the parts under Show | on |
-| `browser`, `editor`, `countdown` | string | the footer's quick choices | system, `zed`, `rotate` |
+| `browser`, `editor`, `countdown` | string | Settings › Dogbar › Panel | system, `zed`, `rotate` |
 
 ## Tokens
 
@@ -86,7 +91,7 @@ Only from the keychain: generic passwords with service `dogbar`, account `github
 - **GitHub:** one GraphQL request with three aliased searches. `review-requested:@me` also matches team requests, so Me excludes `team-review-requested:<team>`; that works but isn't documented, and if it breaks, Team becomes an overlapping superset. `owner:` qualifiers OR together, so an org and a personal account can be listed side by side. GitHub never lets you request yourself, so your own repos show under Own.
 - **Linear:** the key goes in `Authorization` as is, with no `Bearer`. Unread is the `notificationsUnreadCount` scalar. Snoozed can't be filtered server side, so it's counted from the latest 250 notifications: a floor. Assigned counts come from three aliased `issues` queries, filtered server side, so they're exact. A Linear outage never touches the PR counts or the collar.
 - **Refresh:** every 300 s, on wake (timers don't fire asleep), and on opening the panel if the data is over 30 s old. A fetch costs 1 of GitHub's 5,000 points an hour and 276 of Linear's 3,000,000 complexity.
-- **Calendar** through EventKit, so every calendar in Calendar.app counts, Google ones included; access is tied to the code signature.
+- **Calendar** through EventKit, so every calendar in Calendar.app counts, Google ones included; access is tied to the code signature and belongs to Shoji: macOS asks on behalf of the app the dog is nested in, so the prompt and Privacy & Security › Calendars show Shoji, with Shoji's usage text.
 - **Chrome profiles:** macOS guards Chrome's data from other apps, so `scripts/sync-chrome-profiles`, run once from your terminal, copies the profile names to `~/.config/dogbar/chrome-profiles`; run it again after changing profiles.
 
 ## The dog
