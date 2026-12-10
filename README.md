@@ -44,7 +44,7 @@ Shoji is deliberately not an editor, a diff viewer or an agent client. It never 
 <p align="center"><img src="docs/images/dogbar.png" width="560" alt="Dogbar with invented data: the dog in the menu bar, amber collar and paw prints counting down to a meeting, and its glass panel below"></p>
 
 - **A collar for your reviews.** Amber when a PR waits on you, green when it waits on your team, none when the queue is clear. Paw prints, a filling bone or a rolling ball count down the last 20 minutes to your next meeting.
-- **One click, or ⌃⌥D from anywhere.** Your review queue with filters and approval at a glance, Linear's inbox and assigned work, the next meeting, your worktrees (opened in Zed or VS Code), the branches your clones are on, and a memo that is also Shoji's scratchpad (⇧⌘K).
+- **One click, or ⌃⌥D from anywhere.** Your review queue with filters and approval at a glance, Linear's inbox and assigned work, the next meeting, your worktrees (opened in Zed or VS Code), the branches your clones are on, a memo that is also Shoji's scratchpad (⇧⌘K), and Shoji itself (S).
 - **Your shortcut lists.** Keys that keep slipping your mind, for any app, in a plain text file; the dog's Keys (K) and Shoji's ⌘/ both show them.
 - **Settings (⌘,).** Shoji's options; the dog's parts, panel choices and folders; and Connections: GitHub and Linear with a token in your keychain, your orgs, team and workspace, and the calendar. Nothing is built in, and anything not connected simply leaves its place empty.
 - **Always there.** It starts with Shoji, and at login once installed with `scripts/package.sh --install`; it keeps running when Shoji quits, and its own Quit quits both. Details in [docs/dogbar.md](docs/dogbar.md).
@@ -98,7 +98,7 @@ Every version merged to `main` publishes a DMG on [Releases](https://github.com/
 | Terminal text bigger / smaller / actual size | ⌘+ / ⌘− / ⌘0 |
 | This pane's text bigger / smaller / like the others | ⌥⌘+ / ⌥⌘− / ⌥⌘0 |
 | Open the dog's panel, from anywhere | ⌃⌥D |
-| Settings (Shoji's options; the dog's accounts, folders, what it shows) | ⌘, |
+| Settings (Shoji's options; what the dog shows; your accounts and the calendar) | ⌘, |
 | All shortcuts, plus your own lists for any app and the dog's keys | ⌘/ |
 
 Shortcuts work while a terminal has focus. In agent prompts, Shift+Return inserts a new line.
@@ -121,7 +121,7 @@ flowchart LR
 - Every status change, from a hook or from the terminal, goes through one path into `ThreadStore`.
 - No tmux, no multiplexer: threads persist through each CLI's own resume. On relaunch an agent thread runs `claude --resume <id>` or `codex resume <id>` at its first prompt; any other last command waits at the prompt for you to press Return.
 - Shoji never types into a terminal on its own.
-- Dogbar is a second app inside Shoji.app, so it outlives Shoji's ⌘Q. It is the only part that goes online (GitHub's and Linear's APIs, with your tokens) or reads your calendar, and it shares the memo and your shortcut lists with Shoji through two files in Shoji's support folder.
+- Dogbar is a second app inside Shoji.app, so it outlives Shoji's ⌘Q. It is the only part that goes online (GitHub's and Linear's APIs, with your tokens) or reads your calendar (macOS asks for that in Shoji's name), and it shares the memo and your shortcut lists with Shoji through two files in Shoji's support folder.
 
 ## Development
 

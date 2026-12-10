@@ -46,7 +46,7 @@ Sources/Shoji/
 Sources/Shared/            compiled into both apps: SharedFiles (memo.md, keys.txt, the support folder), PersonalKeys (the user's shortcut lists),
                             ShojiOptions (Shoji's options, edited in the dog's Settings)
 Sources/Dogbar/            the menu bar dog, its own app target embedded at Contents/Library/LoginItems (docs/dogbar.md):
-                            main (data, status item, panel controller), panel, settings (window), setup (the user's accounts and folders),
+                            main (data, status item, panel controller), panel, settings (the Settings window: Shoji, Dogbar and Connections tabs), setup (the user's accounts and folders),
                             demo (`--demo` in Debug: invented data for screenshots)
 Tests/ShojiTests/           Swift Testing
 docs/design/                accepted design references (the Hub mockup, artwork sources and their tools)

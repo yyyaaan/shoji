@@ -5,8 +5,8 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 ## Status
 
 - **Released:** v0.12.0: Dogbar, the menu bar dog, inside Shoji.app as its own process, with its Settings (⌘,), one memo with the scratchpad, and shortcut lists in ⌘/; the user's checks are under Now.
-- **In progress (`calendar-prompt`, v0.13.0):** the calendar prompt (macOS asks on Shoji's behalf, so Shoji's Info.plist carries the usage text); Shoji Settings with Shoji, Dogbar and Connections tabs, taking Shoji's options from the menus and the dog's footer choices; the dog's footer opens Shoji (S). Ready for the user's checks.
-- **Next up:** the first four checks under Now, then merging publishes v0.13.0 and its DMG.
+- **In progress (`calendar-prompt`, v0.13.0):** the calendar prompt (macOS asks on Shoji's behalf, so Shoji's Info.plist carries the usage text); Shoji Settings with Shoji, Dogbar and Connections tabs, taking Shoji's options from the menus and the dog's footer choices; the dog's footer opens Shoji (S). The user checked the calendar, the options, the pickers and the footer.
+- **Next up:** the three-tab check under Now, then merging publishes v0.13.0 and its DMG.
 - **Blockers:** none.
 
 ## Tasks
@@ -14,10 +14,7 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 Priorities follow the user's wishes. Keep items one line, small enough for one PR.
 
 ### Now (the user's checks)
-- [ ] Calendar after `scripts/package.sh --install`: Settings › Connections › Allow… shows a prompt naming Shoji, and the countdown shows after yes (if not: `/usr/bin/log show --last 5m --predicate 'process == "tccd" AND eventMessage CONTAINS "dogbar"'`)
-- [ ] Shoji Settings › Shoji with Shoji running: each toggle takes effect on the first click (Hachi on an unseen finish, notifications, ⌘-click a .md); with Shoji quit, the change is there at its next launch; mdv greyed out with a hint when not found; after a notifications no, the row links to System Settings; Copy pastes the hooks
-- [ ] Settings › Dogbar: the three pickers (links, worktrees, countdown) change the panel at once; all three tabs fit the window; a "not connected" note or the calendar tile opens Connections, the dog's ⌘, and gear Dogbar, Shoji's ⌘, Shoji
-- [ ] The dog's footer: Shoji's icon (and S) brings Shoji forward, starting it when quit; `…` shows Settings, Refresh, Quit
+- [ ] Settings in three tabs: a "not connected" note or the calendar tile opens Connections, the dog's ⌘, and gear open Dogbar, Shoji's ⌘, opens Shoji; each tab fits the window
 - [ ] One memo after the install (quit Shoji first, or restart it right after; a note that seems missing is in `scratchpad.txt`): the first launch joins the old scratchpad and dogbar memo into `memo.md`; an edit in the dog's Memo shows in an open ⇧⌘K window, and one in ⇧⌘K shows the next time the dog opens
 - [ ] ⌘/ shows your lists and the dog's keys on the right; "Edit your lists" (or Settings › Dogbar › Your shortcuts) opens `keys.txt`, and an edit shows in the sheet's next opening and the dog's K
 - [ ] ⌘, from a frontmost, full-screen Shoji brings Settings forward, with the dog running and with none
@@ -41,6 +38,7 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 - [ ] The terminal checklist below, at the next SwiftTerm bump
 
 ### Next
+- [ ] Retake `docs/images/shoji.png` and `dogbar.png` (`docs/images/README.md`): the dog's footer now has Shoji's icon where the preferences menu was
 - [ ] A held ⌘W closes a floating window, then on repeat the focused thread (an idle one without asking): ignore ⌘W repeats once it has closed something
 - [ ] Codex started through an alias or an env prefix is taken for Claude (the socket hooks don't name their agent), so a relaunch runs `claude --resume` on its session: have the zsh functions export the agent and `shoji-hook` send it
 
@@ -188,6 +186,8 @@ Shell reports from the zsh integration: `cwd;<path>` each prompt, `cmd;<line>` b
 - **Debug notifications** ask once as "Shoji Debug" and post nothing while its window is in sight. `scripts/shoji-hook` with `SHOJI_THREAD_ID` and `SHOJI_SOCKET` raises needs-you without an agent.
 - **A Debug Shoji never starts the dog on its own** (`#if !DEBUG` in `DogbarHelper`; only its ⌘, does), so it can't add a second one beside the installed dog. A dog that finds another copy of itself running quits at launch (login and Shoji can both start it). Run the Debug dog by hand (AGENTS › Commands) after quitting the installed one; two dogs both want ⌃⌥D.
 - **The scratchpad watches its folder, not `memo.md`:** atomic saves replace the file (a new inode), which a watch on the file itself would lose. Every write in the support folder (`threads.json` too) rereads the memo, which is small.
+- **macOS asks for the dog's privacy access on Shoji's behalf** (the app it is nested in): tccd reads Shoji's Info.plist, so the dog's usage texts live in Shoji's too, or the request is refused without a prompt. The grant is Shoji's (System Settings shows Shoji) and the dog's own status check sees it. Diagnose with `/usr/bin/log show --predicate 'process == "tccd"'` (zsh's `log` builtin shadows it).
+- **Settings writes another app's defaults:** the dog writes Shoji's options with `UserDefaults(suiteName:)` (Shoji's ID from the enclosing bundle, so Debug pairs with Debug) and sends the values in the distributed notification, since one process's defaults can lag another's write; the dog's `CFPreferencesAppSynchronize` before reading. Shoji rewrites the container hook texts each launch for the Copy buttons.
 - **Sign the dog before Shoji:** `package.sh` signs `Contents/Library/LoginItems/Dogbar.app` first, since signing Shoji seals its contents.
 - **One Debug Shoji at a time:** a second instance takes over `hook.sock`, and both write `threads.json`.
 - **A blank icon in ⌘Tab or the Dock is a stale icon cache:** `touch` the app bundle and `lsregister -f` it, then relaunch.
