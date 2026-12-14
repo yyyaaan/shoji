@@ -5,8 +5,8 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 ## Status
 
 - **Released:** v0.13.1 (#17): Settings asks a running Shoji for a fresh state whenever its window comes forward, so a notifications no undone in System Settings shows without bringing Shoji forward.
-- **In progress (`agent-naps`, v0.14.0):** agents unused for 3 days are put to sleep with their resume at the prompt (Settings › Shoji); `cd x; claude` updates the folder at once; hooks name their CLI, so a Codex alias resumes as Codex; Dogbar's Shoji button is Hachi's head; a held ⌘W closes one thing.
-- **Next up:** the checks under Now, then retaking the README screenshots, then merging publishes v0.14.0 and its DMG.
+- **In progress (`agent-naps`, v0.14.0):** sleeping agents (3 days unused); `cd x; claude` moves the card at once; a Codex alias resumes as Codex; Hachi's head on Dogbar's Shoji button; a held ⌘W closes one thing.
+- **Next up:** merging publishes v0.14.0 and its DMG; then the checks under Now and the README screenshots.
 - **Blockers:** none.
 
 ## Tasks
@@ -16,7 +16,7 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 ### Now (the user's checks)
 - [ ] `cd ~/x; claude` on one line: the card's folder changes as Claude starts, not when it quits
 - [ ] Codex through an alias (`alias cx=codex`): after a quit and reopen it comes back with `codex resume`, not `claude --resume`
-- [ ] Sleeping agents, without waiting 3 days (`lastActive` is seconds since 2001: `python3 -c 'import time; print(time.time() - 978307200 - 3 * 86400)'`): quit Shoji, set an agent thread's `lastActive` in `threads.json` to that number minus an hour, reopen: it opens with `claude --resume …` waiting at the prompt, a `git pull` first keeps it so, Return on the resume wakes it. Set it to that number plus 10 minutes instead and keep the thread out of focus: within 25 minutes the agent stops and the resume waits at its prompt. Settings › Shoji › Agents turns it off, and the tab still fits the window
+- [ ] Sleeping agents without the wait: with Shoji quit, set an agent thread's `lastActive` in `threads.json` to `python3 -c 'import time; print(time.time() - 978307200 - 3 * 86400 - 3600)'`; reopened, its resume waits at the prompt, survives a `git pull`, and Return wakes it. With `+ 600` instead of `- 3600` and the thread unfocused, its running agent stops within 25 minutes. Settings › Shoji › Agents fits the tab and turns it off
 - [ ] Dogbar's footer: the Shoji button shows Hachi's head, crisp and sized like its neighbours, in light and dark
 - [ ] Holding ⌘W over the quick terminal or scratchpad closes only that window; held on a thread, it closes only the thread (its empty pane stays until a second press)
 - [ ] Settings › Shoji after a notifications no: allow Shoji in System Settings, click back into Settings, and the toggle returns (Shoji running, not brought forward)
@@ -65,7 +65,7 @@ A calm command center for the terminals the user already runs all day. Claude Co
 ### Rules
 - **Threads are shells:** the card reflects whatever runs; bars and marks have no fixed meaning.
 - **Other panes never change behind your back:** a click fills an empty pane or replaces yours; splits, drops and the pane dropdown give exact control.
-- **You stop processes yourself:** ⌃C, or Close Thread (which asks); Restart only for a shell that has ended. The one exception is an agent left unused for 3 days, put to sleep with its resume at the prompt (Settings › Shoji, on by default).
+- **You stop processes yourself:** ⌃C, or Close Thread (which asks); Restart only for a shell that has ended. The one exception: an agent unused for 3 days is put to sleep (Settings › Shoji).
 - **Quiet chrome:** glass on surfaces, never on small controls; pane controls on hover; the lantern, stones and bamboo are the only custom glyphs, the bonsai only where no status is.
 - **Menus hold actions and what you switch often; set-once options live in Settings** (⌘,), the one settings window, which the dog's process shows (tabs Shoji, Dogbar and Connections) and which writes Shoji's options to Shoji's defaults, posting each change so a running Shoji applies it at once.
 - **Git branch from `.git/HEAD`,** never a `git` process in Shoji.
@@ -104,7 +104,7 @@ A calm command center for the terminals the user already runs all day. Claude Co
 - Menus: **Threads** (unmarked cards ⌘1–9, then moon cards ⌥⌘1–9 in their own section, ⌘J, ⌃Tab, Open in VS Code ⌥⇧⌘E / Zed ⇧⌘E), **Panes** (focus, split, close, maximize, layouts), **View** (Hub ⇧⌘H, Interface Size, text sizes). Shoji's options and the container hooks to copy are in Settings › Shoji. No submenus; titles come from the `Shortcut` catalog, which also feeds the ⌘/ sheet.
 - **Sizes:** ⌘+ / ⌘− / ⌘0 step the terminal text (50–200%); View › Interface Size scales the chrome (85–130%); ⌥⌘+ / ⌥⌘− / ⌥⌘0 keep one thread levels apart from the rest.
 - **Reaching you:** Hachi's corner and count, the Dock badge, and macOS notifications while Shoji's window is out of sight (another Space, minimized or covered). All count the same threads; Settings › Shoji › Notify me when Shoji is away turns notifications off.
-- **Sleeping agents** (Settings › Shoji › Put unused agents to sleep after 3 days, on): a Claude or Codex thread with a session to resume and no keys typed into its focused pane, focus or hook for 3 days (by the clock, so a weekend away doesn't quite reach it; not by status, since an Esc-interrupted Claude stays Working) is relaunched like after a quit, but its `claude --resume <id>` / `codex resume <id>` waits at the prompt for Return; it stays asleep, its session kept, across relaunches and other commands (a `claude --version` included) until its resume runs or an agent turn starts there. Checked at launch (before any thread starts) and every 15 minutes; scrollback goes, the resume reprints the chat.
+- **Sleeping agents** (Settings › Shoji, on): an agent thread with a session to resume and no typing, focus or hook for 3 days by the clock (a weekend stays under it) is relaunched like after a quit, its resume waiting at the prompt for Return; scrollback goes, the resume reprints the chat. Status doesn't matter (an Esc-interrupted Claude stays Working). It stays asleep through relaunches and other commands until its resume runs or an agent turn starts. Checked at launch, before any thread starts, then every 15 minutes.
 - ⌘Q asks only when something is busy (working, needs you, running a command, or the quick terminal running one), naming it.
 
 ### Hub
@@ -144,7 +144,7 @@ Files live in `~/Library/Application Support/Shoji` (`Shoji-Debug` for Debug bui
 ```
 
 - `title`, `textSteps`, `isMini` and `mark` (`moon` or `mountain`) are optional; `folder` follows the shell; `group` / `order` place the card. The array is in creation order, which decides who gets the number among same-named threads; a reopened thread counts as the newest.
-- `command` is what ran at the last save and `resumeId` its agent session, `resumeAgent` naming the CLI: a relaunch runs `claude --resume <id>` or `codex resume <id>` at the first prompt (only types it there while `isAsleep`), or leaves `command` at the prompt for Return. `lastActive` (seconds since 2001, in 10-minute steps) is the last use, for sleeping agents.
+- `command` is what ran at the last save and `resumeId` its agent session, `resumeAgent` naming the CLI: a relaunch runs `claude --resume <id>` or `codex resume <id>` at the first prompt (only types it there while `isAsleep`), or leaves `command` at the prompt for Return. `lastActive` (seconds since 2001, 10-minute steps) is the last use.
 - `layout.root` is the split tree, panes named by their thread's id; an id that is no thread's is an empty pane. `mode` and `openThreadIds` are written for older Shoji and read when `root` is missing. Unknown keys are ignored.
 - Runtime only: status, activity, agent, terminal views, which form is showing and the compact form's panes, the Hub, what ⇧⌘T can reopen.
 
@@ -159,7 +159,7 @@ Files live in `~/Library/Application Support/Shoji` (`Shoji-Debug` for Debug bui
 | Done | Claude or Codex `Stop`; Codex `Interrupt`. Unseen when it lands outside the focused pane or while Shoji is in the background; under the Hub the focused thread still counts as seen |
 | Exited(code) | a command failed (clears on focus), or the shell ended (Restart) |
 
-Shell reports from the zsh integration: `cwd;<path>` each prompt and each `cd` (so `cd x; claude` moves the card at once), `cmd;<line>` before a command, `done;<code>` after it. Hook transport: `shoji-hook` opens one connection per event to `hook.sock`, the thread id on the first line (then a space and `claude` or `codex`, which the zsh functions set as `SHOJI_AGENT`), then the CLI's JSON. In a container (`ContainerHooks`, copied from the Threads menu) the hook writes `hook;<agent>;<base64 JSON>` as a shell report to its agent's terminal instead; the thread is whichever terminal it lands in, the agent comes from the report, and the session id is dropped so nothing resumes on the Mac.
+Shell reports from the zsh integration: `cwd;<path>` each prompt and each `cd`, `cmd;<line>` before a command, `done;<code>` after it. Hook transport: `shoji-hook` opens one connection per event to `hook.sock`, the thread id on the first line (then ` claude` or ` codex` from `SHOJI_AGENT`), then the CLI's JSON. In a container (`ContainerHooks`, copied from the Threads menu) the hook writes `hook;<agent>;<base64 JSON>` as a shell report to its agent's terminal instead; the thread is whichever terminal it lands in, the agent comes from the report, and the session id is dropped so nothing resumes on the Mac.
 
 ## Gotchas
 
@@ -170,9 +170,9 @@ Shell reports from the zsh integration: `cwd;<path>` each prompt and each `cd` (
 - **Resume ids come from `UserPromptSubmit` / `PostToolUse`**, not `SessionStart`, which also fires for sessions that can't be resumed.
 - **Codex hooks need the user's trust once** in `/hooks` (keyed by their hash; Debug and installed builds separately). Keep `CodexHooks` stable, never pass `--dangerously-bypass-hook-trust`; `codex debug prompt-input -c '…'` checks an override without a model call. `Stop` / `Interrupt` expect JSON when a hook prints; `shoji-hook` prints nothing.
 - **Darwin `accept()` inherits `O_NONBLOCK`** from the listener; `HookServer` clears it. It reads one connection at a time, so a client that never closes holds the others for its 1 s timeout.
-- **Hooks name their CLI through the zsh functions** (`SHOJI_AGENT`, so an alias or env prefix still resumes the right one); without it the agent comes from the command line, else Claude is assumed. Container hooks name theirs in the report.
-- **Terminal replies count as input:** SwiftTerm sends answers to an agent's queries (a resumed agent asks at start) through the same path as keys, so only input to the focused pane with Shoji in front marks a thread used. `lastActive` moves in 10-minute steps so typing doesn't rewrite `threads.json` or redraw cards per key.
-- **A key equivalent repeats while held:** ⌘W drops its repeats until the key comes up (`FloatingPanel.swallowRepeats`), so a held ⌘W closing a floating window or a thread doesn't go on to the next.
+- **Hooks name their CLI only through the zsh functions** (`SHOJI_AGENT`); without it the agent comes from the command line, else Claude is assumed.
+- **Terminal replies arrive as input:** SwiftTerm sends its answers to an agent's queries down the same path as keys, so only input to the focused pane, Shoji in front, counts as use. `lastActive` moves in 10-minute steps so typing doesn't rewrite `threads.json` or redraw cards.
+- **Key equivalents repeat while held:** ⌘W drops its repeats until the key comes up (`FloatingPanel.swallowRepeats`), or a held ⌘W goes on closing.
 - **Hook socket paths are capped at 104 characters.** A support folder under a long path (a scratchpad, a demo home) silently leaves Shoji without hooks.
 - **A restarted terminal's old process still reports its exit**; `TerminalSessions` ignores events from a backend that's no longer the thread's.
 - **Focus requests must settle.** `SwiftTermBackend.focus()` reports `.focused` itself when the view already has focus; `TerminalHost` acts only when a request arrives, so a stale one can't pull typing back; clicks focus in `ShojiTerminalView.mouseDown`. A restarted terminal is a new view and the old one takes first responder with it, so `TerminalSessions.restart` asks again (`ThreadStore.refocus`).

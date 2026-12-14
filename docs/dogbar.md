@@ -21,7 +21,7 @@ Click the dog or press **⌃⌥D** anywhere. Control Center style modules, top t
 - **Worktrees:** every `<repo>/<branch>` under the worktrees folder, newest first; Linear branch names (`eng-1234-fix-late-upload`) show their issue number and a readable title. A click opens it in Zed, a Zed thread (`zed <dir>`, following Zed's `cli_default_open_behavior`) or VS Code.
 - **Memo:** one note, shared with Shoji's scratchpad (⇧⌘K), shown as inline Markdown; ↩ or a click edits the raw text, Esc leaves. TextEdit opens the file.
 - **Keys** (K): your shortcut lists, then the dog's own; see Shortcut lists.
-- **Footer:** Chrome profiles, Shoji (Hachi's head from Shoji's asset catalog: brings Shoji forward, starting it if needed), Keys, and `…` for Settings, refresh and quit.
+- **Footer:** Chrome profiles, Shoji (Hachi's head: brings Shoji forward, starting it if needed), Keys, and `…` for Settings, refresh and quit.
 
 Esc, a click outside, the dog again or a Space switch closes it; it updates in place while open.
 

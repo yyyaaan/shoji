@@ -86,7 +86,7 @@ scripts/package.sh --install     # the same app into /Applications, Dogbar's log
 ## Terminal setup rules
 
 - Launch every thread as the user's **login shell** (`$SHELL -l -i`) so PATH and environment match a normal terminal.
-- **zsh integration** (`scripts/shoji.zsh`): `ZDOTDIR` points at a `.zshenv` that restores the user's and sources it, so their dotfiles load unchanged. On the first prompt it adds precmd/preexec/chpwd hooks (chpwd only outside subshells, so `$(cd x && pwd)` stays clean) and `claude` / `codex` functions that pass Shoji's hooks (`--settings`, `-c hooks={…}`) and name themselves in `SHOJI_AGENT` for `shoji-hook`. Other shells run without folder, command or agent status.
+- **zsh integration** (`scripts/shoji.zsh`): `ZDOTDIR` points at a `.zshenv` that restores the user's and sources it, so their dotfiles load unchanged. On the first prompt it adds precmd/preexec/chpwd hooks (chpwd writes to the terminal saved then, never from subshells, so redirects and `$(…)` stay clean) and `claude` / `codex` functions that pass Shoji's hooks (`--settings`, `-c hooks={…}`) and set `SHOJI_AGENT`. Other shells run without folder, command or agent status.
 - **Scrollback** 10,000 lines (SwiftTerm's default is 500).
 - **Shift+Return** sends ESC + CR (a newline in agent prompts) unless the program enabled the Kitty keyboard protocol.
 - **Option as Meta** on, so Option shortcuts reach the CLIs.
