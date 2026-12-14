@@ -5,7 +5,7 @@
 # - Gives `claude` and `codex` Shoji's status hooks for this shell only (--settings, -c; ~/.claude and ~/.codex are untouched).
 # - After a relaunch, resumes the thread's agent session, or leaves its last command at the prompt.
 
-typeset -gi _shoji_running=0
+typeset -gi _shoji_running=0 _shoji_tty=1
 
 _shoji_report() {
   builtin print -rn -- $'\e]1337;ShojiEvent='"${1//[[:cntrl:]]/ }"$'\a'
@@ -18,6 +18,12 @@ _shoji_precmd() {
     _shoji_report "done;$code"
   fi
   _shoji_report "cwd;$PWD"
+}
+
+# A `cd x; claude` line has no prompt in between, so the folder is also reported as it changes: to the terminal kept at
+# the first prompt, since a `cd` inside `{ … } > log` has its output redirected; not from subshells (`$(cd x && pwd)`).
+_shoji_chpwd() {
+  (( ZSH_SUBSHELL )) || _shoji_report "cwd;$PWD" >&$_shoji_tty
 }
 
 _shoji_preexec() {
@@ -33,13 +39,15 @@ _shoji_autorun() {
 }
 
 _shoji_init() {
+  exec {_shoji_tty}>&1
   precmd_functions=(_shoji_precmd ${precmd_functions:#_shoji_init})
   preexec_functions=(_shoji_preexec $preexec_functions)
+  chpwd_functions+=(_shoji_chpwd)
   if [[ -n ${SHOJI_CLAUDE_SETTINGS-} ]]; then
-    claude() { command claude --settings "$SHOJI_CLAUDE_SETTINGS" "$@" }
+    claude() { SHOJI_AGENT=claude command claude --settings "$SHOJI_CLAUDE_SETTINGS" "$@" }
   fi
   if [[ -n ${SHOJI_CODEX_HOOKS-} ]]; then
-    codex() { command codex -c "$SHOJI_CODEX_HOOKS" "$@" }
+    codex() { SHOJI_AGENT=codex command codex -c "$SHOJI_CODEX_HOOKS" "$@" }
   fi
   _shoji_precmd
   if [[ -n ${SHOJI_RESUME-} ]]; then

@@ -25,6 +25,9 @@ struct ShojiApp: App {
             let saved = ThreadFile.load(from: fileURL)
             store = ThreadStore(threads: saved?.threads ?? [], layout: saved?.layout ?? PaneLayout(), fileURL: fileURL)
             store.hachiOnFinish = UserDefaults.standard.object(forKey: ShojiOptions.hachiOnFinish) as? Bool ?? true
+            store.sleepsIdleAgents = UserDefaults.standard.object(forKey: ShojiOptions.sleepsIdleAgents) as? Bool ?? true
+            // Before the first launches, so an agent forgotten across a relaunch isn't resumed only to be stopped.
+            store.putForgottenAgentsToSleep()
         }
         if !Self.isHeadless { SharedFiles.prepareMemo() }
         let scratchpad = Scratchpad(fileURL: Self.isHeadless ? nil : SharedFiles.memo)
@@ -51,6 +54,12 @@ struct ShojiApp: App {
             AppDelegate.store = store
             AppDelegate.sessions = sessions
             sessions.lookForMarkdownReader()
+            Task { @MainActor in
+                while true {
+                    try? await Task.sleep(for: .seconds(15 * 60))
+                    sessions.putForgottenAgentsToSleep()
+                }
+            }
         }
     }
 

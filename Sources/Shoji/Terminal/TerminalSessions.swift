@@ -51,6 +51,11 @@ final class TerminalSessions {
         if store.focusedPaneId == id { store.refocus() }
     }
 
+    /// Stops agents unused for `ThreadStore.sleepAfter` by relaunching their threads, which leaves each resume at the prompt.
+    func putForgottenAgentsToSleep() {
+        for id in store.putForgottenAgentsToSleep() { restart(id) }
+    }
+
     private func start(_ thread: ShojiThread) {
         let backend = makeBackend()
         connect(backend, to: thread.id)

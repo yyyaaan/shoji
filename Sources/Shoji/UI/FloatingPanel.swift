@@ -46,9 +46,9 @@ final class FloatingPanel: NSPanel {
 
     private static var repeatMonitor: Any?
 
-    /// A key that closed the window keeps repeating while held; the repeats would reach whatever has the keyboard next
-    /// (Esc interrupting Claude Code in a pane), so they're dropped until the key comes up.
-    private static func swallowRepeats(of keyCode: UInt16) {
+    /// A key that closed something keeps repeating while held; the repeats would reach whatever has the keyboard next
+    /// (Esc interrupting Claude Code in a pane, ⌘W closing the thread behind a window), so they're dropped until the key comes up.
+    static func swallowRepeats(of keyCode: UInt16) {
         repeatMonitor.map(NSEvent.removeMonitor)
         repeatMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .keyUp]) { event in
             guard event.keyCode == keyCode else { return event }

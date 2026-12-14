@@ -740,7 +740,7 @@ struct PanelView: View {
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                     .help("Open Chrome in a profile")
             }
-            CircleButton(symbol: "macwindow", icon: NSWorkspace.shared.icon(forFile: shojiURL.path(percentEncoded: false))) { s.openShoji() }
+            CircleButton(symbol: "macwindow", icon: shojiMark) { s.openShoji() }
                 .help("Shoji (S)")
             CircleButton(symbol: "keyboard") { withAnimation(.snappy(duration: 0.2)) { s.showKeys.toggle() } }
                 .help("Shortcuts (K)")

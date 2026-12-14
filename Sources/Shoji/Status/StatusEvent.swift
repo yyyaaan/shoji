@@ -26,13 +26,15 @@ struct StatusEvent: Equatable, Sendable {
 }
 
 extension StatusEvent {
-    /// Decodes one `shoji-hook` message: the thread id on the first line, then the CLI's JSON payload.
+    /// Decodes one `shoji-hook` message: the thread id and, from the zsh functions, the agent on the first line,
+    /// then the CLI's JSON payload.
     init?(hookMessage data: Data) {
-        guard let newline = data.firstIndex(of: UInt8(ascii: "\n")),
-              let threadId = UUID(uuidString: String(decoding: data[..<newline], as: UTF8.self)),
+        guard let newline = data.firstIndex(of: UInt8(ascii: "\n")) else { return nil }
+        let header = String(decoding: data[..<newline], as: UTF8.self).split(separator: " ")
+        guard let threadId = header.first.flatMap({ UUID(uuidString: String($0)) }),
               let signal = Signal(hookPayload: data[data.index(after: newline)...])
         else { return nil }
-        self.init(threadId: threadId, signal: signal)
+        self.init(threadId: threadId, signal: signal, agent: header.dropFirst().first.flatMap { Agent(rawValue: String($0)) })
     }
 }
 

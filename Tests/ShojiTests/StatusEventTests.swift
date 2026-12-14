@@ -55,6 +55,12 @@ struct StatusEventTests {
         #expect(Agent(commandLine: "") == nil)
     }
 
+    @Test func messagesMayNameTheirAgent() {
+        let json = #"{"hook_event_name":"Stop"}"#
+        #expect(StatusEvent(hookMessage: Data("\(threadId.uuidString) codex\n\(json)".utf8)) == StatusEvent(threadId: threadId, signal: .finished, agent: .codex))
+        #expect(StatusEvent(hookMessage: Data("\(threadId.uuidString) other\n\(json)".utf8)) == StatusEvent(threadId: threadId, signal: .finished))
+    }
+
     @Test func malformedMessagesAreDropped() {
         #expect(StatusEvent(hookMessage: Data(#"{"hook_event_name":"Stop"}"#.utf8)) == nil)
         #expect(StatusEvent(hookMessage: Data("not-a-uuid\n{\"hook_event_name\":\"Stop\"}".utf8)) == nil)

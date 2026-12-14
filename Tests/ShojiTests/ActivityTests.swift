@@ -48,6 +48,12 @@ struct ActivityTests {
         #expect(store.activity(for: second.id).agent == nil)
         store.send(.working(sessionId: nil), to: second.id)
         #expect(store.activity(for: second.id).agent == .claude)
+
+        // A Codex alias's hooks name their agent, so it resumes as Codex.
+        store.send(.commandStarted("cx"), to: first.id, at: start + 7)
+        store.apply(StatusEvent(threadId: first.id, signal: .working(sessionId: "c2"), agent: .codex), at: start + 8)
+        #expect(store.activity(for: first.id).agent == .codex)
+        #expect(store.thread(first.id)?.resumeAgent == .codex)
     }
 
     @Test func codexTurnLifecycleInsideTheShell() {
@@ -70,6 +76,49 @@ struct ActivityTests {
         store.send(.exited(code: 1), to: first.id, at: start + 5)
         #expect(store.thread(first.id)?.command == nil)
         #expect(store.thread(first.id)?.resumeId == "c1" && store.thread(first.id)?.resumeAgent == .codex)
+    }
+
+    @Test func agentsUnusedForThreeDaysGoToSleep() {
+        let store = makeStore()
+        // Steps of half the wait.
+        let half = ThreadStore.sleepAfter / 2
+        store.send(.launched, to: first.id, at: start)
+        store.send(.commandStarted("claude"), to: first.id, at: start + 1)
+        store.send(.working(sessionId: "s1"), to: first.id, at: start + 2)
+        store.send(.finished, to: first.id, at: start + 60)
+        // Keys typed into a pane not at the keyboard are the terminal's own replies; they don't count.
+        store.send(.userInput, to: first.id, at: start + half)
+        #expect(store.putForgottenAgentsToSleep(at: start + 2 * half - 60) == [])
+
+        // Opening it counts as use.
+        store.focus(first.id, at: start + half)
+        #expect(store.putForgottenAgentsToSleep(at: start + 2 * half + 600) == [])
+        #expect(store.putForgottenAgentsToSleep(at: start + 3 * half) == [first.id])
+        #expect(store.thread(first.id)?.isAsleep == true)
+        #expect(store.thread(first.id)?.resumeId == "s1")
+        #expect(store.putForgottenAgentsToSleep(at: start + 4 * half) == [])
+        // A thread without a session (`second`) never sleeps.
+        #expect(store.thread(second.id)?.isAsleep == nil)
+
+        // Other commands first, an agent's included, keep it asleep with its session; Return on the resume wakes it.
+        store.send(.launched, to: first.id, at: start + 3 * half)
+        for line in ["git pull", "claude --version"] {
+            store.send(.commandStarted(line), to: first.id, at: start + 5 * half)
+            store.send(.commandFinished(code: 0), to: first.id, at: start + 5 * half)
+        }
+        #expect(store.thread(first.id)?.isAsleep == true && store.thread(first.id)?.resumeId == "s1")
+        store.send(.commandStarted("claude --resume s1"), to: first.id, at: start + 5 * half)
+        #expect(store.thread(first.id)?.isAsleep == nil)
+
+        // Working counts as use, but a turn interrupted with Esc (no hook, still Working) sleeps a full wait later.
+        store.send(.working(sessionId: "s1"), to: first.id, at: start + 5 * half)
+        #expect(store.putForgottenAgentsToSleep(at: start + 6 * half) == [])
+        #expect(store.putForgottenAgentsToSleep(at: start + 7 * half) == [first.id])
+
+        // The option off keeps them up.
+        store.send(.commandStarted("claude --resume s1"), to: first.id, at: start + 8 * half)
+        store.sleepsIdleAgents = false
+        #expect(store.putForgottenAgentsToSleep(at: start + 11 * half) == [])
     }
 
     @Test func commandsRunAndFinish() {

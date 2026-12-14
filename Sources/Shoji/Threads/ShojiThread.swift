@@ -22,6 +22,10 @@ struct ShojiThread: Identifiable, Codable, Hashable, Sendable {
     var isMini: Bool?
     /// The user's card group besides the default (nil); `group` is the bars'.
     var mark: CardMark?
+    /// Put to sleep after `ThreadStore.sleepAfter` unused: a launch leaves its resume at the prompt instead of running it.
+    var isAsleep: Bool?
+    /// When the user or its agent last did something here, to the nearest `ThreadStore.activeStep`.
+    var lastActive: Date?
 
     init(
         id: UUID = UUID(),
@@ -34,7 +38,9 @@ struct ShojiThread: Identifiable, Codable, Hashable, Sendable {
         command: String? = nil,
         textSteps: Int? = nil,
         isMini: Bool? = nil,
-        mark: CardMark? = nil
+        mark: CardMark? = nil,
+        isAsleep: Bool? = nil,
+        lastActive: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -47,6 +53,15 @@ struct ShojiThread: Identifiable, Codable, Hashable, Sendable {
         self.textSteps = textSteps
         self.isMini = isMini
         self.mark = mark
+        self.isAsleep = isAsleep
+        self.lastActive = lastActive
+    }
+
+    /// The agent's own resume; files from before `resumeAgent` fall back to the saved command, then Claude.
+    var resumeCommand: String? {
+        resumeId.map {
+            (resumeAgent ?? Agent(commandLine: command ?? "")) == .codex ? "codex resume \($0.shellQuoted)" : "claude --resume \($0.shellQuoted)"
+        }
     }
 
     /// What an unnamed thread goes by.

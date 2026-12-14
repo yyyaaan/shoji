@@ -601,6 +601,8 @@ func withCountdown(_ dog: NSImage, _ indicator: NSImage) -> NSImage {
 let shojiURL = Bundle.main.bundleURL.deletingLastPathComponent().deletingLastPathComponent()
     .deletingLastPathComponent().deletingLastPathComponent()
 let shojiID = Bundle(url: shojiURL)?.bundleIdentifier
+/// Hachi's head from Shoji's asset catalog, the mark of a thread that needs you; Shoji's icon outside Shoji.app.
+let shojiMark = Bundle(url: shojiURL)?.image(forResource: "HachiPortrait") ?? NSWorkspace.shared.icon(forFile: shojiURL.path(percentEncoded: false))
 
 /// Shoji quits first, so its busy check can still say no; only a quit that goes through takes the dog.
 @MainActor
