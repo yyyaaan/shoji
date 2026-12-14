@@ -83,8 +83,8 @@ struct ThreadLaunchTests {
 
         let process = Process()
         process.executableURL = URL(filePath: "/bin/zsh")
-        // A first prompt, a failing command and the next prompt, a `cd` on the agents' line, a `$(cd …)`, then the agents.
-        process.arguments = ["-f", "-c", #"cd /tmp; source "$SHOJI_ZSH"; _shoji_init; _shoji_preexec $'pnpm dev\t--host'; (exit 3); _shoji_precmd; cd /usr; print -rn -- "$(cd /bin && pwd)"; print; codex resume abc; claude -r"#]
+        // A first prompt, a failing command and the next prompt, a `cd` on the agents' line, a `$(cd …)` and a redirected one, then the agents.
+        process.arguments = ["-f", "-c", #"cd /tmp; source "$SHOJI_ZSH"; _shoji_init; _shoji_preexec $'pnpm dev\t--host'; (exit 3); _shoji_precmd; cd /usr; print -rn -- "$(cd /bin && pwd)"; { cd /private } >/dev/null; print; codex resume abc; claude -r"#]
         process.environment = [
             "PATH": bin.path + ":/usr/bin:/bin", "SHOJI_ZSH": script,
             "SHOJI_CODEX_HOOKS": codexHooks, "SHOJI_CLAUDE_SETTINGS": #"{"hooks":{}}"#,
@@ -95,9 +95,9 @@ struct ThreadLaunchTests {
         process.waitUntilExit()
         let lines = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         let reports = (lines.first ?? "").components(separatedBy: "\u{07}").compactMap { $0.components(separatedBy: "\u{1b}]1337;").last }
-        // A `cd` in a command substitution reports nothing, so the captured text stays clean.
-        #expect(lines.first?.hasSuffix("\u{07}/bin") == true)
-        #expect(reports.compactMap(TerminalEvent.init(shojiReport:)) == [.directory("/tmp"), .commandStarted("pnpm dev --host"), .commandFinished(3), .directory("/tmp"), .directory("/usr")])
+        // A `cd` in a command substitution reports nothing, so the captured text stays clean; a redirected one still reaches the terminal.
+        #expect(lines.first?.contains("\u{07}/bin\u{1b}") == true)
+        #expect(reports.compactMap(TerminalEvent.init(shojiReport:)) == [.directory("/tmp"), .commandStarted("pnpm dev --host"), .commandFinished(3), .directory("/tmp"), .directory("/usr"), .directory("/private")])
         #expect(lines.dropFirst().filter { !$0.isEmpty } == ["codex", "-c", codexHooks, "resume", "abc", "claude", "--settings", #"{"hooks":{}}"#, "-r"])
     }
 

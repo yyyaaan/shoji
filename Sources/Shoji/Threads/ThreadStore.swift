@@ -73,7 +73,8 @@ final class ThreadStore {
     var hachiOnFinish = true
     /// Agents unused for `sleepAfter` are put to sleep (Settings › Shoji).
     var sleepsIdleAgents = true
-    static let sleepAfter: TimeInterval = 2 * 24 * 60 * 60
+    /// Three days, so a weekend away doesn't put everything to sleep.
+    static let sleepAfter: TimeInterval = 3 * 24 * 60 * 60
     /// `lastActive` moves in steps, so typing doesn't rewrite `threads.json` and redraw the cards per key.
     static let activeStep: TimeInterval = 10 * 60
     /// False while another app is in front, when even the focused pane is out of sight.
@@ -128,8 +129,8 @@ final class ThreadStore {
         case .commandStarted(let line):
             activity.isIntegrated = true
             threads[index].command = line
-            // Anything else run first (a `git pull`) keeps the agent asleep, its session still to resume.
-            if threads[index].isAsleep != nil, Agent(commandLine: line) != nil { threads[index].isAsleep = nil }
+            // Only its own resume wakes it; anything else (`git pull`, `claude --version`) keeps its session to resume.
+            if threads[index].isAsleep != nil, let resumeId = threads[index].resumeId, line.contains(resumeId) { threads[index].isAsleep = nil }
             activity.agent = Agent(commandLine: line)
             activity.detail = nil
             // An earlier agent's topic mustn't stick.

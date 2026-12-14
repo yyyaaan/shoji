@@ -170,11 +170,11 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Toggle("Put unused agents to sleep after 2 days", isOn: $m.sleepsIdleAgents)
+                Toggle("Put unused agents to sleep after 3 days", isOn: $m.sleepsIdleAgents)
             } header: {
                 Text("Agents")
             } footer: {
-                Text("A Claude Code or Codex thread you haven't typed into, opened or heard from in 2 days is stopped, its resume left at the prompt: press Return to wake it.")
+                Text("A Claude Code or Codex thread you haven't typed into, opened or heard from in 3 days is stopped, its resume left at the prompt: press Return to wake it.")
                     .foregroundStyle(.secondary)
             }
             Section {

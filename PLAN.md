@@ -5,7 +5,7 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 ## Status
 
 - **Released:** v0.13.1 (#17): Settings asks a running Shoji for a fresh state whenever its window comes forward, so a notifications no undone in System Settings shows without bringing Shoji forward.
-- **In progress (`agent-naps`, v0.14.0):** agents unused for 2 days are put to sleep with their resume at the prompt (Settings › Shoji); `cd x; claude` updates the folder at once; hooks name their CLI, so a Codex alias resumes as Codex; Dogbar's Shoji button is Hachi's head; a held ⌘W closes one thing.
+- **In progress (`agent-naps`, v0.14.0):** agents unused for 3 days are put to sleep with their resume at the prompt (Settings › Shoji); `cd x; claude` updates the folder at once; hooks name their CLI, so a Codex alias resumes as Codex; Dogbar's Shoji button is Hachi's head; a held ⌘W closes one thing.
 - **Next up:** the checks under Now, then retaking the README screenshots, then merging publishes v0.14.0 and its DMG.
 - **Blockers:** none.
 
@@ -16,7 +16,7 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 ### Now (the user's checks)
 - [ ] `cd ~/x; claude` on one line: the card's folder changes as Claude starts, not when it quits
 - [ ] Codex through an alias (`alias cx=codex`): after a quit and reopen it comes back with `codex resume`, not `claude --resume`
-- [ ] Sleeping agents, without waiting 2 days (`lastActive` is seconds since 2001: `python3 -c 'import time; print(time.time() - 978307200 - 2 * 86400)'`): quit Shoji, set an agent thread's `lastActive` in `threads.json` to that number minus an hour, reopen: it opens with `claude --resume …` waiting at the prompt, a `git pull` first keeps it so, Return on the resume wakes it. Set it to that number plus 10 minutes instead and keep the thread out of focus: within 25 minutes the agent stops and the resume waits at its prompt. Settings › Shoji › Agents turns it off, and the tab still fits the window
+- [ ] Sleeping agents, without waiting 3 days (`lastActive` is seconds since 2001: `python3 -c 'import time; print(time.time() - 978307200 - 3 * 86400)'`): quit Shoji, set an agent thread's `lastActive` in `threads.json` to that number minus an hour, reopen: it opens with `claude --resume …` waiting at the prompt, a `git pull` first keeps it so, Return on the resume wakes it. Set it to that number plus 10 minutes instead and keep the thread out of focus: within 25 minutes the agent stops and the resume waits at its prompt. Settings › Shoji › Agents turns it off, and the tab still fits the window
 - [ ] Dogbar's footer: the Shoji button shows Hachi's head, crisp and sized like its neighbours, in light and dark
 - [ ] Holding ⌘W over the quick terminal or scratchpad closes only that window; held on a thread, it closes only the thread (its empty pane stays until a second press)
 - [ ] Settings › Shoji after a notifications no: allow Shoji in System Settings, click back into Settings, and the toggle returns (Shoji running, not brought forward)
@@ -65,7 +65,7 @@ A calm command center for the terminals the user already runs all day. Claude Co
 ### Rules
 - **Threads are shells:** the card reflects whatever runs; bars and marks have no fixed meaning.
 - **Other panes never change behind your back:** a click fills an empty pane or replaces yours; splits, drops and the pane dropdown give exact control.
-- **You stop processes yourself:** ⌃C, or Close Thread (which asks); Restart only for a shell that has ended. The one exception is an agent left unused for 2 days, put to sleep with its resume at the prompt (Settings › Shoji, on by default).
+- **You stop processes yourself:** ⌃C, or Close Thread (which asks); Restart only for a shell that has ended. The one exception is an agent left unused for 3 days, put to sleep with its resume at the prompt (Settings › Shoji, on by default).
 - **Quiet chrome:** glass on surfaces, never on small controls; pane controls on hover; the lantern, stones and bamboo are the only custom glyphs, the bonsai only where no status is.
 - **Menus hold actions and what you switch often; set-once options live in Settings** (⌘,), the one settings window, which the dog's process shows (tabs Shoji, Dogbar and Connections) and which writes Shoji's options to Shoji's defaults, posting each change so a running Shoji applies it at once.
 - **Git branch from `.git/HEAD`,** never a `git` process in Shoji.
@@ -104,7 +104,7 @@ A calm command center for the terminals the user already runs all day. Claude Co
 - Menus: **Threads** (unmarked cards ⌘1–9, then moon cards ⌥⌘1–9 in their own section, ⌘J, ⌃Tab, Open in VS Code ⌥⇧⌘E / Zed ⇧⌘E), **Panes** (focus, split, close, maximize, layouts), **View** (Hub ⇧⌘H, Interface Size, text sizes). Shoji's options and the container hooks to copy are in Settings › Shoji. No submenus; titles come from the `Shortcut` catalog, which also feeds the ⌘/ sheet.
 - **Sizes:** ⌘+ / ⌘− / ⌘0 step the terminal text (50–200%); View › Interface Size scales the chrome (85–130%); ⌥⌘+ / ⌥⌘− / ⌥⌘0 keep one thread levels apart from the rest.
 - **Reaching you:** Hachi's corner and count, the Dock badge, and macOS notifications while Shoji's window is out of sight (another Space, minimized or covered). All count the same threads; Settings › Shoji › Notify me when Shoji is away turns notifications off.
-- **Sleeping agents** (Settings › Shoji › Put unused agents to sleep after 2 days, on): a Claude or Codex thread with a session to resume and no keys typed into its focused pane, focus or hook for 2 days (by the clock, so a weekend away counts; not by status, since an Esc-interrupted Claude stays Working) is relaunched like after a quit, but its `claude --resume <id>` / `codex resume <id>` waits at the prompt for Return; it stays asleep, its session kept, across relaunches and other commands until an agent runs there again. Checked at launch (before any thread starts) and every 15 minutes; scrollback goes, the resume reprints the chat.
+- **Sleeping agents** (Settings › Shoji › Put unused agents to sleep after 3 days, on): a Claude or Codex thread with a session to resume and no keys typed into its focused pane, focus or hook for 3 days (by the clock, so a weekend away doesn't quite reach it; not by status, since an Esc-interrupted Claude stays Working) is relaunched like after a quit, but its `claude --resume <id>` / `codex resume <id>` waits at the prompt for Return; it stays asleep, its session kept, across relaunches and other commands (a `claude --version` included) until its resume runs or an agent turn starts there. Checked at launch (before any thread starts) and every 15 minutes; scrollback goes, the resume reprints the chat.
 - ⌘Q asks only when something is busy (working, needs you, running a command, or the quick terminal running one), naming it.
 
 ### Hub

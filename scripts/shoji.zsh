@@ -5,7 +5,7 @@
 # - Gives `claude` and `codex` Shoji's status hooks for this shell only (--settings, -c; ~/.claude and ~/.codex are untouched).
 # - After a relaunch, resumes the thread's agent session, or leaves its last command at the prompt.
 
-typeset -gi _shoji_running=0
+typeset -gi _shoji_running=0 _shoji_tty=1
 
 _shoji_report() {
   builtin print -rn -- $'\e]1337;ShojiEvent='"${1//[[:cntrl:]]/ }"$'\a'
@@ -20,10 +20,10 @@ _shoji_precmd() {
   _shoji_report "cwd;$PWD"
 }
 
-# A `cd x; claude` line has no prompt in between, so the folder is also reported as it changes;
-# not from subshells, where `$(cd x && pwd)` would capture the report.
+# A `cd x; claude` line has no prompt in between, so the folder is also reported as it changes: to the terminal kept at
+# the first prompt, since a `cd` inside `{ … } > log` has its output redirected; not from subshells (`$(cd x && pwd)`).
 _shoji_chpwd() {
-  (( ZSH_SUBSHELL )) || _shoji_report "cwd;$PWD"
+  (( ZSH_SUBSHELL )) || _shoji_report "cwd;$PWD" >&$_shoji_tty
 }
 
 _shoji_preexec() {
@@ -39,6 +39,7 @@ _shoji_autorun() {
 }
 
 _shoji_init() {
+  exec {_shoji_tty}>&1
   precmd_functions=(_shoji_precmd ${precmd_functions:#_shoji_init})
   preexec_functions=(_shoji_preexec $preexec_functions)
   chpwd_functions+=(_shoji_chpwd)
