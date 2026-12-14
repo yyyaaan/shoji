@@ -19,6 +19,9 @@ enum OptionsBridge {
                     case ShojiOptions.hachiOnFinish: store.hachiOnFinish = value
                     case ShojiOptions.notifyWhenAway: notifier?.setOn(value)
                     case ShojiOptions.readsMarkdown: UserDefaults.standard.set(value, forKey: key)
+                    case ShojiOptions.sleepsIdleAgents:
+                        store.sleepsIdleAgents = value
+                        UserDefaults.standard.set(value, forKey: key)
                     default: break
                     }
                 }

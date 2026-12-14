@@ -114,6 +114,7 @@ struct ShojiCommands: Commands {
             let inPopup = sessions.popup?.isKey == true || scratchpad.isKey
             let emptyPane = store.focusedThreadId == nil ? store.focusedPaneId.flatMap { store.layout.panes.contains($0) ? $0 : nil } : nil
             Button(emptyPane == nil || inPopup ? Shortcut.closeThread.title : "Close Pane") {
+                if let event = NSApp.currentEvent, event.type == .keyDown { FloatingPanel.swallowRepeats(of: event.keyCode) }
                 if scratchpad.isKey {
                     scratchpad.close()
                 } else if inPopup {

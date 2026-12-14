@@ -23,6 +23,7 @@ final class SettingsModel: ObservableObject {
     @Published var hachiOnFinish = true { didSet { setShoji(ShojiOptions.hachiOnFinish, hachiOnFinish) } }
     @Published var notifyWhenAway = true { didSet { setShoji(ShojiOptions.notifyWhenAway, notifyWhenAway) } }
     @Published var readsMarkdown = false { didSet { setShoji(ShojiOptions.readsMarkdown, readsMarkdown) } }
+    @Published var sleepsIdleAgents = true { didSet { setShoji(ShojiOptions.sleepsIdleAgents, sleepsIdleAgents) } }
     @Published private(set) var markdownReaderFound = false
     @Published private(set) var notificationsDenied = false
     private let shoji = shojiID.flatMap(UserDefaults.init(suiteName:))
@@ -54,6 +55,7 @@ final class SettingsModel: ObservableObject {
         hachiOnFinish = shojiOption(ShojiOptions.hachiOnFinish)
         notifyWhenAway = shojiOption(ShojiOptions.notifyWhenAway)
         readsMarkdown = shojiOption(ShojiOptions.readsMarkdown)
+        sleepsIdleAgents = shojiOption(ShojiOptions.sleepsIdleAgents)
         markdownReaderFound = shoji?.bool(forKey: ShojiOptions.markdownReaderFound) ?? false
         notificationsDenied = shoji?.bool(forKey: ShojiOptions.notificationsDenied) ?? false
         loading = false
@@ -165,6 +167,14 @@ struct SettingsView: View {
                 Text("Hachi")
             } footer: {
                 Text("Hachi always comes when an agent needs you; with the first on, also when one finishes and you haven't looked. Notifications come while Shoji's window is out of sight.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle("Put unused agents to sleep after 2 days", isOn: $m.sleepsIdleAgents)
+            } header: {
+                Text("Agents")
+            } footer: {
+                Text("A Claude Code or Codex thread you haven't typed into, opened or heard from in 2 days is stopped, its resume left at the prompt: press Return to wake it.")
                     .foregroundStyle(.secondary)
             }
             Section {

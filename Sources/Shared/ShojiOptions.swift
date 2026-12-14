@@ -6,12 +6,13 @@ enum ShojiOptions {
     static let hachiOnFinish = "hachiOnFinish"
     static let notifyWhenAway = "notifyWhenAway"
     static let readsMarkdown = "readsMarkdownWithMdv"
+    static let sleepsIdleAgents = "sleepsIdleAgents"
     static let markdownReaderFound = "markdownReaderFound"
     static let notificationsDenied = "notificationsDenied"
     static let claudeContainerHooks = "claudeContainerHooks"
     static let codexContainerHooks = "codexContainerHooks"
 
-    static let defaults: [String: Bool] = [hachiOnFinish: true, notifyWhenAway: true, readsMarkdown: false]
+    static let defaults: [String: Bool] = [hachiOnFinish: true, notifyWhenAway: true, readsMarkdown: false, sleepsIdleAgents: true]
 
     /// Dog to Shoji: `userInfo` holds the changed options, or nothing to ask for `published`; the object is Shoji's bundle ID.
     static let changed = Notification.Name("fi.yan.shoji.optionsChanged")

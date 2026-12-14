@@ -71,6 +71,11 @@ final class ThreadStore {
     var showsCardNumbers = false
     /// An unseen finished turn wants you too, not just its quiet tick.
     var hachiOnFinish = true
+    /// Agents unused for `sleepAfter` are put to sleep (Settings › Shoji).
+    var sleepsIdleAgents = true
+    static let sleepAfter: TimeInterval = 2 * 24 * 60 * 60
+    /// `lastActive` moves in steps, so typing doesn't rewrite `threads.json` and redraw the cards per key.
+    static let activeStep: TimeInterval = 10 * 60
     /// False while another app is in front, when even the focused pane is out of sight.
     var isAppActive = true {
         didSet {
@@ -113,6 +118,7 @@ final class ThreadStore {
         switch event.signal {
         case .launched:
             activity = ThreadActivity(launchedAt: now)
+            if threads[index].lastActive == nil { threads[index].lastActive = now }
             // The launch already carried it to the prompt; nothing runs until the user presses Return.
             if threads[index].command != nil { threads[index].command = nil }
         case .directory(let path):
@@ -122,6 +128,8 @@ final class ThreadStore {
         case .commandStarted(let line):
             activity.isIntegrated = true
             threads[index].command = line
+            // Anything else run first (a `git pull`) keeps the agent asleep, its session still to resume.
+            if threads[index].isAsleep != nil, Agent(commandLine: line) != nil { threads[index].isAsleep = nil }
             activity.agent = Agent(commandLine: line)
             activity.detail = nil
             // An earlier agent's topic mustn't stick.
@@ -129,9 +137,9 @@ final class ThreadStore {
             // An agent waits at its own prompt until a hook says otherwise; anything else is running.
             activity.transition(to: activity.agent == nil ? .running : .idle, at: now)
         case .commandFinished(let code):
-            // Whatever ran has ended, an agent included, so there is nothing left to resume.
+            // Whatever ran has ended, an agent included, so there is nothing left to resume, unless it sleeps.
             if threads[index].command != nil { threads[index].command = nil }
-            if threads[index].resumeId != nil {
+            if threads[index].resumeId != nil, threads[index].isAsleep != true {
                 threads[index].resumeId = nil
                 threads[index].resumeAgent = nil
             }
@@ -142,6 +150,8 @@ final class ThreadStore {
             activity.transition(to: code == 0 || code == 130 ? .idle : .exited(code: code), at: now)
         case .working(let sessionId, let step):
             activity.agent = activity.agent ?? .claude
+            // Woken through an alias, which the command line doesn't name.
+            if threads[index].isAsleep != nil { threads[index].isAsleep = nil }
             // Prompt and tool hooks only come from a session with content, so its id is safe to resume.
             if let sessionId, threads[index].resumeId != sessionId || threads[index].resumeAgent != activity.agent {
                 threads[index].resumeId = sessionId
@@ -182,6 +192,39 @@ final class ThreadStore {
         if activity != current {
             activities[event.threadId] = activity
         }
+        switch event.signal {
+        case .working, .needsYou, .finished:
+            markActive(index, at: now)
+        // The terminal's own replies to an agent's queries arrive as input too; keys need the pane at the keyboard.
+        case .userInput where isAppActive && focusedThreadId == event.threadId:
+            markActive(index, at: now)
+        default:
+            break
+        }
+    }
+
+    private func markActive(_ index: Int, at now: Date) {
+        guard now.timeIntervalSince(threads[index].lastActive ?? .distantPast) >= Self.activeStep else { return }
+        threads[index].lastActive = now
+    }
+
+    /// Agents with a session to resume and no use for `sleepAfter` are marked asleep, so a launch leaves their resume
+    /// at the prompt. Returns those whose agent runs now, for `TerminalSessions` to stop by relaunching the thread.
+    @discardableResult
+    func putForgottenAgentsToSleep(at now: Date = .now) -> [UUID] {
+        guard sleepsIdleAgents else { return [] }
+        var running: [UUID] = []
+        for index in threads.indices {
+            let thread = threads[index]
+            let activity = activity(for: thread.id)
+            // Not by status: Claude sends no hook when interrupted, so a forgotten one can read Working.
+            guard thread.resumeId != nil, thread.isAsleep != true,
+                  let lastActive = thread.lastActive, now.timeIntervalSince(lastActive) >= Self.sleepAfter
+            else { continue }
+            threads[index].isAsleep = true
+            if activity.agent != nil, activity.isAlive { running.append(thread.id) }
+        }
+        return running
     }
 
     /// Needs you, or (with `hachiOnFinish`) finished unseen: Hachi and ⌘J.
@@ -206,7 +249,8 @@ final class ThreadStore {
     func focus(_ id: UUID, at now: Date = .now) {
         if focusedPaneId != id { focusedPaneId = id }
         if focusRequest == id { focusRequest = nil }
-        guard var activity = activities[id] else { return }
+        guard var activity = activities[id], let index = threads.firstIndex(where: { $0.id == id }) else { return }
+        markActive(index, at: now)
         if recentThreadIds.first != id { recentThreadIds = [id] + recentThreadIds.filter { $0 != id } }
         let current = activity
         activity.attention = 0

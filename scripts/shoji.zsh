@@ -20,6 +20,12 @@ _shoji_precmd() {
   _shoji_report "cwd;$PWD"
 }
 
+# A `cd x; claude` line has no prompt in between, so the folder is also reported as it changes;
+# not from subshells, where `$(cd x && pwd)` would capture the report.
+_shoji_chpwd() {
+  (( ZSH_SUBSHELL )) || _shoji_report "cwd;$PWD"
+}
+
 _shoji_preexec() {
   _shoji_running=1
   _shoji_report "cmd;$1"
@@ -35,11 +41,12 @@ _shoji_autorun() {
 _shoji_init() {
   precmd_functions=(_shoji_precmd ${precmd_functions:#_shoji_init})
   preexec_functions=(_shoji_preexec $preexec_functions)
+  chpwd_functions+=(_shoji_chpwd)
   if [[ -n ${SHOJI_CLAUDE_SETTINGS-} ]]; then
-    claude() { command claude --settings "$SHOJI_CLAUDE_SETTINGS" "$@" }
+    claude() { SHOJI_AGENT=claude command claude --settings "$SHOJI_CLAUDE_SETTINGS" "$@" }
   fi
   if [[ -n ${SHOJI_CODEX_HOOKS-} ]]; then
-    codex() { command codex -c "$SHOJI_CODEX_HOOKS" "$@" }
+    codex() { SHOJI_AGENT=codex command codex -c "$SHOJI_CODEX_HOOKS" "$@" }
   fi
   _shoji_precmd
   if [[ -n ${SHOJI_RESUME-} ]]; then

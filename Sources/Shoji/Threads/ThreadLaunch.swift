@@ -116,11 +116,8 @@ extension ShojiThread {
             environment["SHOJI_CLAUDE_SETTINGS"] = ClaudeHooks.settingsJSON(hookCommand: hookScript.shellQuoted)
             environment["SHOJI_CODEX_HOOKS"] = CodexHooks.configOverride(hookCommand: hookScript.shellQuoted)
         }
-        if let resumeId {
-            // The agent's own resume; files from before `resumeAgent` fall back to the saved command, then Claude.
-            environment["SHOJI_RESUME"] = (resumeAgent ?? Agent(commandLine: command ?? "")) == .codex
-                ? "codex resume \(resumeId.shellQuoted)"
-                : "claude --resume \(resumeId.shellQuoted)"
+        if let resumeCommand {
+            environment[isAsleep == true ? "SHOJI_PREFILL" : "SHOJI_RESUME"] = resumeCommand
         } else if let command {
             environment["SHOJI_PREFILL"] = command
         }

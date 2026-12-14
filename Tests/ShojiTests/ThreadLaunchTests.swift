@@ -43,6 +43,11 @@ struct ThreadLaunchTests {
         let alias = ShojiThread(resumeId: "abc", command: "cc").launch(in: context)
         #expect(alias.environment["SHOJI_RESUME"] == "claude --resume abc")
 
+        // Asleep, the resume waits at the prompt for Return.
+        let asleep = ShojiThread(resumeId: "abc", resumeAgent: .claude, isAsleep: true).launch(in: context)
+        #expect(asleep.environment["SHOJI_PREFILL"] == "claude --resume abc")
+        #expect(asleep.environment["SHOJI_RESUME"] == nil)
+
         let task = ShojiThread(command: "pnpm dev").launch(in: context)
         #expect(task.environment["SHOJI_PREFILL"] == "pnpm dev")
     }
@@ -70,7 +75,7 @@ struct ThreadLaunchTests {
         defer { try? FileManager.default.removeItem(at: bin) }
         for name in ["claude", "codex"] {
             let url = bin.appending(path: name)
-            try Data("#!/bin/sh\nprintf '%s\\n' \"$@\"\n".utf8).write(to: url)
+            try Data("#!/bin/sh\nprintf '%s\\n' \"$SHOJI_AGENT\" \"$@\"\n".utf8).write(to: url)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: url.path)
         }
         let script = try #require(Bundle.main.path(forResource: "shoji", ofType: "zsh"))
@@ -78,8 +83,8 @@ struct ThreadLaunchTests {
 
         let process = Process()
         process.executableURL = URL(filePath: "/bin/zsh")
-        // A first prompt, a failing command and the next prompt, then the agents.
-        process.arguments = ["-f", "-c", #"cd /tmp; source "$SHOJI_ZSH"; _shoji_init; _shoji_preexec $'pnpm dev\t--host'; (exit 3); _shoji_precmd; print; codex resume abc; claude -r"#]
+        // A first prompt, a failing command and the next prompt, a `cd` on the agents' line, a `$(cd …)`, then the agents.
+        process.arguments = ["-f", "-c", #"cd /tmp; source "$SHOJI_ZSH"; _shoji_init; _shoji_preexec $'pnpm dev\t--host'; (exit 3); _shoji_precmd; cd /usr; print -rn -- "$(cd /bin && pwd)"; print; codex resume abc; claude -r"#]
         process.environment = [
             "PATH": bin.path + ":/usr/bin:/bin", "SHOJI_ZSH": script,
             "SHOJI_CODEX_HOOKS": codexHooks, "SHOJI_CLAUDE_SETTINGS": #"{"hooks":{}}"#,
@@ -90,8 +95,10 @@ struct ThreadLaunchTests {
         process.waitUntilExit()
         let lines = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
         let reports = (lines.first ?? "").components(separatedBy: "\u{07}").compactMap { $0.components(separatedBy: "\u{1b}]1337;").last }
-        #expect(reports.compactMap(TerminalEvent.init(shojiReport:)) == [.directory("/tmp"), .commandStarted("pnpm dev --host"), .commandFinished(3), .directory("/tmp")])
-        #expect(lines.dropFirst().filter { !$0.isEmpty } == ["-c", codexHooks, "resume", "abc", "--settings", #"{"hooks":{}}"#, "-r"])
+        // A `cd` in a command substitution reports nothing, so the captured text stays clean.
+        #expect(lines.first?.hasSuffix("\u{07}/bin") == true)
+        #expect(reports.compactMap(TerminalEvent.init(shojiReport:)) == [.directory("/tmp"), .commandStarted("pnpm dev --host"), .commandFinished(3), .directory("/tmp"), .directory("/usr")])
+        #expect(lines.dropFirst().filter { !$0.isEmpty } == ["codex", "-c", codexHooks, "resume", "abc", "claude", "--settings", #"{"hooks":{}}"#, "-r"])
     }
 
     @Test func environmentCarriesThreadIdentityAndDropsHostNoise() {

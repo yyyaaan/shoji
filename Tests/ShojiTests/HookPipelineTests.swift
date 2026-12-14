@@ -15,12 +15,13 @@ struct HookPipelineTests {
         let threadId = UUID()
 
         let result = try runHook(stdin: #"{"hook_event_name":"Stop","session_id":"s1"}"#, threadId: threadId)
+        let named = try runHook(stdin: #"{"hook_event_name":"Stop","session_id":"c1"}"#, threadId: threadId, agent: "codex")
         withExtendedLifetime(server) {}
 
-        #expect(result.status == 0)
+        #expect(result.status == 0 && named.status == 0)
         #expect(result.duration < .milliseconds(500))
-        let event = try #require(received.withLock { $0.first }.flatMap(StatusEvent.init(hookMessage:)))
-        #expect(event == StatusEvent(threadId: threadId, signal: .finished))
+        let events = received.withLock { $0 }.compactMap(StatusEvent.init(hookMessage:))
+        #expect(events == [StatusEvent(threadId: threadId, signal: .finished), StatusEvent(threadId: threadId, signal: .finished, agent: .codex)])
     }
 
     @Test func hookIsSilentAndFastWithoutShoji() throws {
@@ -30,11 +31,11 @@ struct HookPipelineTests {
         #expect(result.duration < .milliseconds(500))
     }
 
-    private func runHook(stdin: String, threadId: UUID) throws -> (status: Int32, output: Data, duration: Duration) {
+    private func runHook(stdin: String, threadId: UUID, agent: String? = nil) throws -> (status: Int32, output: Data, duration: Duration) {
         let script = try #require(Bundle.main.url(forResource: "shoji-hook", withExtension: nil))
         let process = Process()
         process.executableURL = script
-        process.environment = ["SHOJI_THREAD_ID": threadId.uuidString, "SHOJI_SOCKET": socketPath]
+        process.environment = ["SHOJI_THREAD_ID": threadId.uuidString, "SHOJI_SOCKET": socketPath, "SHOJI_AGENT": agent].compactMapValues(\.self)
         let input = Pipe()
         let output = Pipe()
         process.standardInput = input

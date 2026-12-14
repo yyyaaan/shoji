@@ -75,6 +75,25 @@ struct TerminalSessionsTests {
         #expect(store.focusRequest == task.id)
     }
 
+    @Test func aForgottenAgentIsRelaunchedWithItsResumeAtThePrompt() throws {
+        let agent = ShojiThread(folder: "/tmp", resumeId: "s1", resumeAgent: .claude, lastActive: .now - 3 * ThreadStore.sleepAfter)
+        let store = ThreadStore(threads: [agent])
+        var zsh = context
+        zsh.zsh = LaunchContext.Zsh(dotDir: "/support/zsh", script: "/shoji.zsh")
+        let terminals = Terminals()
+        let sessions = TerminalSessions(store: store, context: zsh) { terminals.make() }
+        sessions.sync()
+        #expect(terminals.made[0].launches[0].environment["SHOJI_RESUME"] == "claude --resume s1")
+
+        store.send(.commandStarted("claude --resume s1"), to: agent.id)
+        sessions.putForgottenAgentsToSleep()
+        #expect(terminals.made[0].terminated)
+        let relaunch = try #require(terminals.made.last?.launches.first)
+        #expect(terminals.made.count == 2)
+        #expect(relaunch.environment["SHOJI_PREFILL"] == "claude --resume s1")
+        #expect(relaunch.environment["SHOJI_RESUME"] == nil)
+    }
+
     @Test func eachTerminalFollowsTheTextSizePlusItsThreadsSteps() {
         let small = ShojiThread(folder: "/tmp", textSteps: -1)
         let store = ThreadStore(threads: [task, small])

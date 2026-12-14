@@ -86,7 +86,7 @@ scripts/package.sh --install     # the same app into /Applications, Dogbar's log
 ## Terminal setup rules
 
 - Launch every thread as the user's **login shell** (`$SHELL -l -i`) so PATH and environment match a normal terminal.
-- **zsh integration** (`scripts/shoji.zsh`): `ZDOTDIR` points at a `.zshenv` that restores the user's and sources it, so their dotfiles load unchanged. On the first prompt it adds precmd/preexec hooks and `claude` / `codex` functions that pass Shoji's hooks (`--settings`, `-c hooks={…}`). Other shells run without folder, command or agent status.
+- **zsh integration** (`scripts/shoji.zsh`): `ZDOTDIR` points at a `.zshenv` that restores the user's and sources it, so their dotfiles load unchanged. On the first prompt it adds precmd/preexec/chpwd hooks (chpwd only outside subshells, so `$(cd x && pwd)` stays clean) and `claude` / `codex` functions that pass Shoji's hooks (`--settings`, `-c hooks={…}`) and name themselves in `SHOJI_AGENT` for `shoji-hook`. Other shells run without folder, command or agent status.
 - **Scrollback** 10,000 lines (SwiftTerm's default is 500).
 - **Shift+Return** sends ESC + CR (a newline in agent prompts) unless the program enabled the Kitty keyboard protocol.
 - **Option as Meta** on, so Option shortcuts reach the CLIs.
@@ -100,7 +100,7 @@ scripts/package.sh --install     # the same app into /Applications, Dogbar's log
 - To check UI by hand, launch the built app and use `screencapture -l <windowid>`; press controls with System Events `AXPress`, never keystrokes (they go to the user's frontmost app). Launch it apart from the user's threads, with an invented home (`docs/images/README.md`); `AXPress` needs Accessibility for `osascript`.
 - **Sizes:** chrome metrics multiply by `@Environment(\.zoom)` (View › Interface Size). Terminal text is separate: `TextZoom` (⌘+ / ⌘−) plus a thread's `textSteps`.
 - **Shortcuts** go in the `Shortcut` catalog (`App/Shortcuts.swift`), which feeds both the menus and the ⌘/ sheet; the sheet's right-hand column reads the user's lists and the dog's keys from `Sources/Shared/PersonalKeys.swift`. ⌘K is the quick terminal on purpose, ⇧⌘K the scratchpad beside it.
-- Child processes get `SHOJI_THREAD_ID` and `SHOJI_SOCKET`; the zsh integration also reads `SHOJI_ZSH`, `SHOJI_USER_ZDOTDIR`, `SHOJI_CLAUDE_SETTINGS`, `SHOJI_CODEX_HOOKS`, `SHOJI_RESUME` and `SHOJI_PREFILL`. Inherited `SHOJI_*` variables are stripped first.
+- Child processes get `SHOJI_THREAD_ID` and `SHOJI_SOCKET`; the zsh integration also reads `SHOJI_ZSH`, `SHOJI_USER_ZDOTDIR`, `SHOJI_CLAUDE_SETTINGS`, `SHOJI_CODEX_HOOKS`, `SHOJI_RESUME` and `SHOJI_PREFILL`, and `shoji-hook` reads `SHOJI_AGENT`. Inherited `SHOJI_*` variables are stripped first.
 - Status is never colour-only: every state has its own shape and a text label.
 - Every view gets a SwiftUI preview backed by `Threads/Mock.swift`.
 - **Comments:** only the non-obvious why (a platform quirk, an invariant, a compatibility key), one line where possible. Behaviour, menu paths and decisions live in PLAN.md and the README.
