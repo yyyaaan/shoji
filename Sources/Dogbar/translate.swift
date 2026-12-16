@@ -61,9 +61,7 @@ func translateWithGoogle(_ text: String) async -> (text: String?, error: String?
     }
 }
 
-func googleTranslateURL(_ text: String) -> URL? {
-    URL(string: "https://translate.google.com/?sl=auto&tl=en&op=translate&text=" + formEncoded(String(text.prefix(2000))))
-}
+let googleTranslateURL = URL(string: "https://translate.google.com/?sl=auto&tl=en&op=translate")!
 
 /// Strict, so `+`, `&` and non-ASCII letters are escaped too.
 private func formEncoded(_ text: String) -> String {

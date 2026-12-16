@@ -165,7 +165,13 @@ final class Store: ObservableObject {
     func solo(_ group: Int) { filter = filter == [group] ? [0, 1, 2] : [group] }
 
     /// Each result checks its press's id, so a late answer never covers a newer press.
+    /// Password managers mark what they copy as concealed or transient; that is never shown nor sent.
     func translateClipboard() {
+        let types = NSPasteboard.general.types ?? []
+        if types.contains(.init("org.nspasteboard.ConcealedType")) || types.contains(.init("org.nspasteboard.TransientType")) {
+            translation = ClipTranslation(note: "The clipboard holds a hidden item, such as a password")
+            return
+        }
         translate(NSPasteboard.general.string(forType: .string) ?? "")
     }
 
@@ -198,8 +204,13 @@ final class Store: ObservableObject {
         }
     }
 
+    /// Opened empty with the text on the clipboard, so it stays out of the browser's history.
     func openGoogleTranslate() {
-        if let t = translation, let url = googleTranslateURL(t.source) { browser.open(url) }
+        if let t = translation {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(t.source, forType: .string)
+        }
+        browser.open(googleTranslateURL)
         dismiss()
     }
 
@@ -476,16 +487,16 @@ struct TranslationSection: View {
             HStack(spacing: 6) {
                 Text(verbatim: error).foregroundStyle(.tertiary).lineLimit(1)
                 Spacer()
-                Button { s.openGoogleTranslate() } label: { Text("Open Google Translate").underline() }.buttonStyle(.plain)
+                Button { s.openGoogleTranslate() } label: { Text("Open Google Translate, ⌘V there").underline() }.buttonStyle(.plain)
                     .foregroundStyle(.secondary)
             }
             .font(.system(size: 10.5))
         } else {
             HStack {
+                Spacer()
                 Button { s.askGoogle() } label: { Text(t.askingGoogle ? "Asking Google…" : "Translate using Google").underline(!t.askingGoogle) }
                     .buttonStyle(.plain).disabled(t.askingGoogle)
                     .help("Sends this text to Google")
-                Spacer()
             }
             .font(.system(size: 10.5)).foregroundStyle(.tertiary)
         }
