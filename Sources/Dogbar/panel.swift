@@ -52,6 +52,8 @@ final class Store: ObservableObject {
     /// Whether a token was found at the last fetch.
     @Published var githubConnected = true
     @Published var linearConnected = true
+    /// Only while the panel is open from ⌃⌥T.
+    @Published var translation: ClipTranslation?
     var onChange: () -> Void = {}
     var dismiss: () -> Void = {}
     var openSettings: (SettingsTab) -> Void = { _ in }
@@ -161,6 +163,52 @@ final class Store: ObservableObject {
     }
 
     func solo(_ group: Int) { filter = filter == [group] ? [0, 1, 2] : [group] }
+
+    /// Each result checks its press's id, so a late answer never covers a newer press.
+    func translateClipboard() {
+        translate(NSPasteboard.general.string(forType: .string) ?? "")
+    }
+
+    func translate(_ clipboard: String) {
+        var text = clipboard.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { translation = ClipTranslation(note: "Nothing to translate: copy some text first"); return }
+        let clipped = text.count > translateLimit
+        if clipped { text = String(text.prefix(translateLimit)) }
+        let press = ClipTranslation(source: text, clipped: clipped)
+        translation = press
+        Task {
+            let result = await translateOnDevice(text)
+            guard translation?.id == press.id else { return }
+            translation?.language = result.language
+            translation?.text = result.text
+            translation?.note = result.note
+        }
+    }
+
+    func askGoogle() {
+        guard let t = translation, !t.source.isEmpty, t.google == nil, !t.askingGoogle else { return }
+        translation?.askingGoogle = true
+        translation?.googleNote = nil
+        Task {
+            let result = await translateWithGoogle(t.source)
+            guard translation?.id == t.id else { return }
+            translation?.askingGoogle = false
+            translation?.google = result.text
+            translation?.googleNote = result.error
+        }
+    }
+
+    func openGoogleTranslate() {
+        if let t = translation, let url = googleTranslateURL(t.source) { browser.open(url) }
+        dismiss()
+    }
+
+    /// Apple's, else Google's.
+    func copyTranslation() {
+        guard let text = translation?.text ?? translation?.google else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
 
     private var cursorCount: Int { rows.count + (showWorktrees ? worktrees.count : 0) }
     func move(_ step: Int) {
@@ -374,6 +422,76 @@ struct MemoSection: View {
     }
 }
 
+/// Apple's translation of the clipboard on top, the original below, and Google's only after a click.
+struct TranslationSection: View {
+    @ObservedObject var s: Store
+    let t: ClipTranslation
+    private let textHeight = State(initialValue: CGFloat(18))
+    private let maxHeight: CGFloat = 220
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "character.bubble").font(.system(size: 11, weight: .semibold))
+                Text(verbatim: t.text != nil ? "\(t.language ?? "") → English" : t.language ?? "Translate")
+                Spacer()
+                if t.text != nil || t.google != nil {
+                    Button { s.copyTranslation() } label: { Text("Copy  ⌘C") }.buttonStyle(.plain).help("Copy the translation")
+                }
+            }
+            .font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary)
+
+            if let text = t.text {
+                // Measured, as the memo is, so a long translation scrolls instead of growing past the screen.
+                ScrollView {
+                    Text(verbatim: text).font(.system(size: 13.5)).frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self, of: \.size.height) { textHeight.wrappedValue = $0 }
+                }
+                .scrollIndicators(.never)
+                .frame(height: min(textHeight.wrappedValue, maxHeight))
+            } else {
+                Text(verbatim: t.note ?? "Translating…").font(.system(size: 12)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if !t.source.isEmpty {
+                Text(verbatim: t.source).font(.system(size: 11)).foregroundStyle(.tertiary).lineLimit(3)
+                    .help(t.clipped ? "The first \(translateLimit) characters" : "")
+                Rectangle().fill(Color.white.opacity(0.1)).frame(height: 0.5)
+                google
+            }
+        }
+        .module(12)
+    }
+
+    @ViewBuilder private var google: some View {
+        if let text = t.google {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Google").font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.tertiary)
+                Text(verbatim: text).font(.system(size: 12.5)).foregroundStyle(.secondary).lineLimit(12)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        } else if let error = t.googleNote {
+            HStack(spacing: 6) {
+                Text(verbatim: error).foregroundStyle(.tertiary).lineLimit(1)
+                Spacer()
+                Button { s.openGoogleTranslate() } label: { Text("Open Google Translate").underline() }.buttonStyle(.plain)
+                    .foregroundStyle(.secondary)
+            }
+            .font(.system(size: 10.5))
+        } else {
+            HStack {
+                Button { s.askGoogle() } label: { Text(t.askingGoogle ? "Asking Google…" : "Translate using Google").underline(!t.askingGoogle) }
+                    .buttonStyle(.plain).disabled(t.askingGoogle)
+                    .help("Sends this text to Google")
+                Spacer()
+            }
+            .font(.system(size: 10.5)).foregroundStyle(.tertiary)
+        }
+    }
+}
+
 // MARK: - Panel
 
 struct PanelView: View {
@@ -381,6 +499,7 @@ struct PanelView: View {
 
     var body: some View {
         VStack(spacing: 10) {
+            if let t = s.translation { TranslationSection(s: s, t: t) }
             HStack(spacing: 10) {
                 hero
                 if Part.github.isOn && s.githubConnected { VStack(spacing: 10) { stat(0); stat(1) } }

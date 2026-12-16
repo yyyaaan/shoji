@@ -85,7 +85,7 @@ enum PersonalKeys {
 
 enum DogbarKeys {
     static let panel = KeyGroup(title: "Dogbar", keys: [
-        ("⌃⌥D", "Open"), ("↑ ↓", "Move"), ("↩", "Open row"), ("⌘C", "Copy link"), ("1 2 3", "Filters"),
+        ("⌃⌥D", "Open"), ("⌃⌥T", "Translate"), ("↑ ↓", "Move"), ("↩", "Open row"), ("⌘C", "Copy link"), ("1 2 3", "Filters"),
         ("W", "Worktrees"), ("M", "Memo"), ("K", "Keys"), ("C 1–9", "Chrome"), ("F", "Finder"), ("S", "Shoji"), ("R", "Refresh"),
         ("⌘,", "Settings"), ("Esc", "Close"),
     ].map { KeyGroup.Key(caps: $0.0, label: $0.1) })
