@@ -1,7 +1,7 @@
 import Foundation
 
 /// `--demo` (Debug only): invented data with the panel open at the screen's top right, for README screenshots
-/// (docs/images/README.md); `DOGBAR_DEMO_ICON=<file.png>` also saves the menu bar icon.
+/// (docs/images/README.md); `DOGBAR_DEMO_ICON=<file.png>` also saves the menu bar icon, `--translate` adds a translation.
 #if DEBUG
 let isDemo = CommandLine.arguments.contains("--demo")
 #else
@@ -36,6 +36,9 @@ extension Store {
         branches = [("~/code/acme-web", "main", nil), ("~/code/acme-api", "eng-398-search-pagination", (ahead: 2, behind: 0))]
         memo = "**Standup** 9.30: demo the webhook retry\n`pnpm test --filter billing`\n"
         lastFetch = Date()
+        if CommandLine.arguments.contains("--translate") {
+            translate("Huomisen kokous siirtyy kello kahteen. Ota kannettava mukaan.")
+        }
         onChange()
     }
 }

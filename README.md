@@ -45,6 +45,7 @@ Shoji is deliberately not an editor, a diff viewer or an agent client. It never 
 
 - **A collar for your reviews.** Amber when a PR waits on you, green when it waits on your team, none when the queue is clear. Paw prints, a filling bone or a rolling ball count down the last 20 minutes to your next meeting.
 - **One click, or ⌃⌥D from anywhere.** Your review queue with filters and approval at a glance, Linear's inbox and assigned work, the next meeting, your worktrees (opened in Zed or VS Code), the branches your clones are on, a memo that is also Shoji's scratchpad (⇧⌘K), and Shoji itself (S).
+- **⌃⌥T translates the clipboard** into English on your Mac with Apple's translation, offline; Google's translation only when you click for it.
 - **Your shortcut lists.** Keys that keep slipping your mind, for any app, in a plain text file; the dog's Keys (K) and Shoji's ⌘/ both show them.
 - **Settings (⌘,).** Shoji's options; the dog's parts, panel choices and folders; and Connections: GitHub and Linear with a token in your keychain, your orgs, team and workspace, and the calendar. Nothing is built in, and anything not connected simply leaves its place empty.
 - **Always there.** It starts with Shoji, and at login once installed with `scripts/package.sh --install`; it keeps running when Shoji quits, and its own Quit quits both. Details in [docs/dogbar.md](docs/dogbar.md).
@@ -121,7 +122,7 @@ flowchart LR
 - Every status change, from a hook or from the terminal, goes through one path into `ThreadStore`.
 - No tmux, no multiplexer: threads persist through each CLI's own resume. On relaunch an agent thread runs `claude --resume <id>` or `codex resume <id>` at its first prompt; any other last command waits at the prompt for you to press Return. An agent unused for 3 days is put to sleep the same way, its resume left at the prompt (Settings › Shoji).
 - Shoji never types into a terminal on its own.
-- Dogbar is a second app inside Shoji.app, so it outlives Shoji's ⌘Q. It is the only part that goes online (GitHub's and Linear's APIs, with your tokens) or reads your calendar (macOS asks for that in Shoji's name), and it shares the memo and your shortcut lists with Shoji through two files in Shoji's support folder.
+- Dogbar is a second app inside Shoji.app, so it outlives Shoji's ⌘Q. It is the only part that goes online (GitHub's and Linear's APIs, with your tokens, and Google Translate when you click for it) or reads your calendar (macOS asks for that in Shoji's name), and it shares the memo and your shortcut lists with Shoji through two files in Shoji's support folder.
 
 ## Development
 

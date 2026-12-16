@@ -8,8 +8,8 @@ let refreshInterval: TimeInterval = 300
 let menuOpenMinAge: TimeInterval = 30
 let perQueryLimit = 30
 let iconSize: CGFloat = 20
-/// ⌃⌥D, "D for dog".
-let hotKeyCode = UInt32(kVK_ANSI_D), hotKeyModifiers = UInt32(controlKey | optionKey)
+/// ⌃⌥D, "D for dog"; ⌃⌥T translates the clipboard.
+let hotKeyCode = UInt32(kVK_ANSI_D), translateKeyCode = UInt32(kVK_ANSI_T), hotKeyModifiers = UInt32(controlKey | optionKey)
 let collarTeam = NSColor(red: 0.20, green: 0.80, blue: 0.25, alpha: 1)
 let collarMine = NSColor(red: 1.00, green: 0.70, blue: 0.05, alpha: 1)
 let iconOpacity: CGFloat = 1.0
@@ -625,7 +625,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
     private var monitors: [Any] = []
     private var timer: Timer?
     private var minuteTimer: Timer?
-    private var hotKey: EventHotKeyRef?
+    private var hotKeys: [EventHotKeyRef?] = [nil, nil]
     private var openedByHotKey = false
     private lazy var settings = SettingsModel()
     private var settingsWindow: NSWindow?
@@ -752,13 +752,26 @@ final class DogBar: NSObject, NSApplicationDelegate {
     /// Carbon hot keys need no Accessibility or Input Monitoring permission.
     private func registerHotKey() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, context in
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
             guard let context else { return noErr }
-            Unmanaged<DogBar>.fromOpaque(context).takeUnretainedValue().toggle(byHotKey: true)
+            var key = EventHotKeyID()
+            GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                              MemoryLayout<EventHotKeyID>.size, nil, &key)
+            let dog = Unmanaged<DogBar>.fromOpaque(context).takeUnretainedValue()
+            if key.id == 2 { dog.translate() } else { dog.toggle(byHotKey: true) }
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
-        RegisterEventHotKey(hotKeyCode, hotKeyModifiers, EventHotKeyID(signature: OSType(0x646F6762), id: 1),
-                            GetApplicationEventTarget(), 0, &hotKey)
+        for (index, code) in [hotKeyCode, translateKeyCode].enumerated() {
+            RegisterEventHotKey(code, hotKeyModifiers, EventHotKeyID(signature: OSType(0x646F6762), id: UInt32(index + 1)),
+                                GetApplicationEventTarget(), 0, &hotKeys[index])
+        }
+    }
+
+    /// Again on an open translation closes it; on a panel open without one, adds it.
+    func translate() {
+        if panel.isVisible && store.translation != nil { close(); return }
+        if !panel.isVisible { toggle(byHotKey: true) }
+        store.translateClipboard()
     }
 
     @objc private func dogClicked() { toggle(byHotKey: false) }
@@ -779,6 +792,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
         store.memo = loadMemo()
         store.keyGroups = PersonalKeys.load()
         store.cursor = nil
+        store.translation = nil
         if Date().timeIntervalSince(store.lastFetch ?? .distantPast) > menuOpenMinAge { store.fetch() }
         place()
         panel.makeKeyAndOrderFront(nil)
@@ -824,6 +838,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
         }
         if event.modifierFlags.contains(.command) {
             switch key {
+            case "c" where store.translation != nil && store.cursor == nil: store.copyTranslation()
             case "c": store.copyCursorLink()
             case ",": showSettings(.dogbar)
             default: return false
@@ -908,6 +923,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
     private func close() {
         panel.orderOut(nil)
         statusItem.button?.highlight(false)
+        store.translation = nil
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []
     }

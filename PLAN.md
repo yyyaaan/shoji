@@ -6,6 +6,7 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 
 - **Released:** v0.13.1 (#17): Settings asks a running Shoji for a fresh state whenever its window comes forward, so a notifications no undone in System Settings shows without bringing Shoji forward.
 - **In progress (`agent-naps`, v0.14.0):** sleeping agents (3 days unused); `cd x; claude` moves the card at once; a Codex alias resumes as Codex; Hachi's head on Dogbar's Shoji button; a held ⌘W closes one thing.
+- **In progress (`dogbar-translate`):** ⌃⌥T translates the clipboard into English in the dog's panel, Apple's on-device translation first, Google's only after a click (docs/dogbar.md › Translate).
 - **Next up:** merging publishes v0.14.0 and its DMG; then the checks under Now and the README screenshots.
 - **Blockers:** none.
 
@@ -14,6 +15,7 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 Priorities follow the user's wishes. Keep items one line, small enough for one PR.
 
 ### Now (the user's checks)
+- [ ] ⌃⌥T on copied Finnish, Chinese and English text in a Debug dog (installed dog quit): the panel opens with the translation on top, no clipboard prompt from macOS; ⌘C copies it; ⌃⌥T again closes; ⌃⌥D afterwards shows no translation; Translate using Google adds Google's below; an empty clipboard and a language not downloaded each say so
 - [ ] `cd ~/x; claude` on one line: the card's folder changes as Claude starts, not when it quits
 - [ ] Codex through an alias (`alias cx=codex`): after a quit and reopen it comes back with `codex resume`, not `claude --resume`
 - [ ] Sleeping agents without the wait: with Shoji quit, set an agent thread's `lastActive` in `threads.json` to `python3 -c 'import time; print(time.time() - 978307200 - 3 * 86400 - 3600)'`; reopened, its resume waits at the prompt, survives a `git pull`, and Return wakes it. With `+ 600` instead of `- 3600` and the thread unfocused, its running agent stops within 25 minutes. Settings › Shoji › Agents fits the tab and turns it off
