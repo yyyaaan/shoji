@@ -86,7 +86,7 @@ struct EmptyPane: View {
 
     private func picker(_ groups: [[ShojiThread]], highlighted: Choice?) -> some View {
         VStack(alignment: .leading, spacing: 2 * zoom) {
-            Text(store.threads.isEmpty ? "No threads yet" : groups.isEmpty ? "Every thread is on screen" : "Show a thread here")
+            Text(store.shelfOrder.isEmpty ? "No threads yet" : groups.isEmpty ? "Every thread is on screen" : "Show a thread here")
                 .font(.system(size: 12 * zoom, weight: .medium))
                 .foregroundStyle(.white.opacity(0.55))
                 .padding(.horizontal, 10 * zoom)

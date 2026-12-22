@@ -85,6 +85,23 @@ extension ShojiThread {
         return launch
     }
 
+    /// The Ask box's first launch: Claude with `prompt` as its argument, run at the first prompt like a resume, so quitting
+    /// Claude leaves a shell. Without the zsh integration, Claude takes the shell's place, its hooks passed here.
+    func launch(asking prompt: String, in context: LaunchContext) -> TerminalLaunch {
+        guard context.zsh != nil else {
+            let hooks = context.hookScript.map { "--settings \(ClaudeHooks.settingsJSON(hookCommand: $0.shellQuoted).shellQuoted) " } ?? ""
+            var launch = launch(running: "claude \(hooks)-- \(prompt.claudePrompt)", in: context)
+            launch.environment["SHOJI_AGENT"] = Agent.claude.rawValue
+            return launch
+        }
+        var launch = launch(in: context)
+        launch.environment["SHOJI_RESUME"] = Self.askCommand(prompt)
+        launch.environment["SHOJI_ASK"] = "1"
+        return launch
+    }
+
+    static func askCommand(_ prompt: String) -> String { "claude -- \(prompt.claudePrompt)" }
+
     /// Set by Xcode, launchd, a parent Claude Code or a Shoji that launched this one; children shouldn't inherit them.
     private static let strippedVariablePrefixes = ["DYLD_", "__XCODE", "__CF", "XPC_", "CLAUDECODE", "CLAUDE_CODE_", "SHOJI_"]
 
@@ -126,6 +143,12 @@ extension ShojiThread {
 }
 
 extension String {
+    /// Quoted as Claude's first prompt. Even after `--`, a lone word that names a subcommand (`update`) would run it; a
+    /// trailing space makes it a prompt.
+    fileprivate var claudePrompt: String {
+        (contains(where: \.isWhitespace) ? self : self + " ").shellQuoted
+    }
+
     /// POSIX shell single-quoting, skipped for plain words.
     var shellQuoted: String {
         let plain = !isEmpty && allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || "-_./=:@%+,".contains($0)) }

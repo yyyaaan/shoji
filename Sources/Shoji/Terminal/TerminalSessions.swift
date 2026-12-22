@@ -56,13 +56,23 @@ final class TerminalSessions {
         for id in store.putForgottenAgentsToSleep() { restart(id) }
     }
 
-    private func start(_ thread: ShojiThread) {
+    private func start(_ thread: ShojiThread, asking prompt: String? = nil) {
         let backend = makeBackend()
         connect(backend, to: thread.id)
         backend.setFontSize(fontSize(steps: thread.textSteps))
         backends[thread.id] = backend
-        backend.start(thread.launch(in: context))
+        backend.start(prompt.map { thread.launch(asking: $0, in: context) } ?? thread.launch(in: context))
         store.apply(StatusEvent(threadId: thread.id, signal: .launched))
+        // No integration to report it.
+        if let prompt, context.zsh == nil {
+            store.apply(StatusEvent(threadId: thread.id, signal: .commandStarted(ShojiThread.askCommand(prompt))))
+        }
+    }
+
+    /// The Ask box's chat: Claude in `folder`, already asked.
+    func ask(_ prompt: String, in folder: String) {
+        let id = store.openAsk(in: folder)
+        if let thread = store.thread(id) { start(thread, asking: prompt) }
     }
 
     func applyTextSizes() {

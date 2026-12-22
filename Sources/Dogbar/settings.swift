@@ -24,6 +24,7 @@ final class SettingsModel: ObservableObject {
     @Published var notifyWhenAway = true { didSet { setShoji(ShojiOptions.notifyWhenAway, notifyWhenAway) } }
     @Published var readsMarkdown = false { didSet { setShoji(ShojiOptions.readsMarkdown, readsMarkdown) } }
     @Published var sleepsIdleAgents = true { didSet { setShoji(ShojiOptions.sleepsIdleAgents, sleepsIdleAgents) } }
+    @Published var askFolder = "" { didSet { setAskFolder() } }
     @Published private(set) var markdownReaderFound = false
     @Published private(set) var notificationsDenied = false
     private let shoji = shojiID.flatMap(UserDefaults.init(suiteName:))
@@ -56,6 +57,7 @@ final class SettingsModel: ObservableObject {
         notifyWhenAway = shojiOption(ShojiOptions.notifyWhenAway)
         readsMarkdown = shojiOption(ShojiOptions.readsMarkdown)
         sleepsIdleAgents = shojiOption(ShojiOptions.sleepsIdleAgents)
+        askFolder = shoji?.string(forKey: ShojiOptions.askFolder) ?? ""
         markdownReaderFound = shoji?.bool(forKey: ShojiOptions.markdownReaderFound) ?? false
         notificationsDenied = shoji?.bool(forKey: ShojiOptions.notificationsDenied) ?? false
         loading = false
@@ -90,6 +92,37 @@ final class SettingsModel: ObservableObject {
         guard !loading, let shojiID else { return }
         shoji?.set(value, forKey: key)
         ShojiOptions.post(ShojiOptions.changed, [key: value], shojiID: shojiID)
+    }
+
+    private func setAskFolder() {
+        guard !loading, let shojiID else { return }
+        let folder = askFolder.trimmingCharacters(in: .whitespaces)
+        shoji?.set(folder, forKey: ShojiOptions.askFolder)
+        ShojiOptions.post(ShojiOptions.changed, [ShojiOptions.askFolder: folder], shojiID: shojiID)
+    }
+
+    private var askFolderURL: URL { URL(filePath: (askFolder.trimmingCharacters(in: .whitespaces) as NSString).expandingTildeInPath, directoryHint: .isDirectory) }
+
+    var askFolderExists: Bool {
+        !askFolder.trimmingCharacters(in: .whitespaces).isEmpty && (try? askFolderURL.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+    }
+
+    /// Opens the Ask folder's `CLAUDE.md`, starting one if there is none.
+    func editInstructions() {
+        let url = askFolderURL.appending(path: "CLAUDE.md")
+        if !FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
+            let starter = """
+            # Ask
+
+            Short questions and errands from Shoji's Ask box (⌘L).
+
+            - Answer first, in a few lines. Decide small things yourself and say what you assumed.
+            - My projects live in:
+
+            """
+            try? starter.write(to: url, atomically: true, encoding: .utf8)
+        }
+        SharedFiles.openInTextEdit(url)
     }
 
     private func shojiOption(_ key: String) -> Bool {
@@ -167,6 +200,20 @@ struct SettingsView: View {
                 Text("Hachi")
             } footer: {
                 Text("Hachi always comes when an agent needs you; with the first on, also when one finishes and you haven't looked. Notifications come while Shoji's window is out of sight.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                folder("Folder", $m.askFolder, prompt: "where Claude answers from")
+                HStack {
+                    Text("Instructions")
+                    Spacer()
+                    Button("Edit Instructions") { m.editInstructions() }
+                        .disabled(!m.askFolderExists)
+                }
+            } header: {
+                Text("Ask Claude (⌘L)")
+            } footer: {
+                Text("Claude Code runs in this folder and reads its CLAUDE.md (your instructions), .claude/settings.json (what it may do without asking) and .claude/skills. Best a folder of its own.")
                     .foregroundStyle(.secondary)
             }
             Section {

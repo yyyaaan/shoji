@@ -5,6 +5,7 @@ struct HubView: View {
     @Environment(ThreadStore.self) private var store
     @Environment(TerminalSessions.self) private var sessions: TerminalSessions?
     @Environment(Scratchpad.self) private var scratchpad: Scratchpad?
+    @Environment(AskBox.self) private var askBox: AskBox?
     @Environment(\.zoom) private var zoom
     @State private var width: CGFloat = 0
 
@@ -50,7 +51,7 @@ struct HubView: View {
             // since SwiftUI may look in the main window's shortcuts too.
             Button("Back to Threads") { store.showsHub = false }
                 .keyboardShortcut(.cancelAction)
-                .disabled(sessions?.popup?.isKey == true || scratchpad?.isKey == true)
+                .disabled(sessions?.popup?.isKey == true || scratchpad?.isKey == true || askBox?.isKey == true)
                 .opacity(0)
                 .accessibilityHidden(true)
         }

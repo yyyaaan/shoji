@@ -20,10 +20,14 @@ var worktreesDir: String { path("worktreesFolder") }
 /// The first two show.
 var watchedClones: [String] { (UserDefaults.standard.stringArray(forKey: "watchedClones") ?? []).map { ($0 as NSString).expandingTildeInPath } }
 
+private var openPRs: String { (["is:pr is:open archived:false"] + owners.map { "owner:\($0)" }).joined(separator: " ") }
+
+/// Unlike `review-requested`, still matches once a review has ended the request; `ReviewQueue` sorts out which still wait.
+var involvedQuery: String { "\(openPRs) review-involves:@me -author:@me sort:updated-desc" }
+
 /// `review-requested:@me` matches team requests too; the negation keeps Me and Team apart.
 var queries: [(String, String)] {
-    let base = (["is:pr is:open archived:false"] + owners.map { "owner:\($0)" }).joined(separator: " ")
-    let team = team
+    let base = openPRs, team = team
     return [
         ("Me", "\(base) review-requested:@me" + (team.isEmpty ? "" : " -team-review-requested:\(team)")),
         ("Team", team.isEmpty ? "" : "\(base) team-review-requested:\(team)"),

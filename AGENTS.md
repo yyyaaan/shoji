@@ -35,8 +35,9 @@ Sources/Shoji/
   Terminal/                 TerminalBackend protocol, SwiftTerm implementation (only place importing SwiftTerm), TerminalSessions
   Status/                   StatusEvent, HookServer (socket listener), ClaudeHooks, CodexHooks, ContainerHooks (agents in containers, via the terminal)
   UI/                       Theme (palette, bare button style), StatusIcon, Backdrop, Zoom (text and interface sizes), ShortcutsSheet, RecentSwitch (⌃Tab),
-                            FloatingPanel (the temporary windows above Shoji's), Scratchpad (⇧⌘K, model and view),
+                            FloatingPanel (the temporary windows above Shoji's), Scratchpad (⇧⌘K, model and view), PlainTextEditor (its editor, the Ask box's too),
                             CornerControls (lantern: Hub; stones: new thread in a folder; bamboo: ⌘K), Artwork.xcassets (Hachi, Torii, zen icons)
+  UI/Ask/                   AskBox (⌘L: model, the folder's skills), AskView (the field, then its chat's window)
   UI/Shelf/                 ShelfView (cards, bars, reordering), ThreadCard (full and mini, peek), CardMenu (shared with the Hub),
                             CardDrag (a dragged card, also read by panes), CardNumberKeys (⌘ card numbers)
   UI/Hub/                   HubView (group columns), HubHeader (count, pills), HubCard (card, screen excerpt)
@@ -46,7 +47,7 @@ Sources/Shoji/
 Sources/Shared/            compiled into both apps: SharedFiles (memo.md, keys.txt, the support folder), PersonalKeys (the user's shortcut lists),
                             ShojiOptions (Shoji's options, edited in the dog's Settings)
 Sources/Dogbar/            the menu bar dog, its own app target embedded at Contents/Library/LoginItems (docs/dogbar.md):
-                            main (data, status item, panel controller), panel, translate (⌃⌥T: Apple on device, Google on a click), settings (the Settings window: Shoji, Dogbar and Connections tabs), setup (the user's accounts and folders),
+                            main (data, status item, panel controller), panel, reviews (which PRs still wait for an approval), translate (⌃⌥T: Apple on device, Google on a click), settings (the Settings window: Shoji, Dogbar and Connections tabs), setup (the user's accounts and folders),
                             demo (`--demo` in Debug: invented data for screenshots)
 Tests/ShojiTests/           Swift Testing
 docs/design/                accepted design references (the Hub mockup, artwork sources and their tools)
@@ -75,7 +76,7 @@ scripts/package.sh --install     # the same app into /Applications, Dogbar's log
 
 1. **SwiftTerm is pinned** to an exact version. A bump is its own change and re-runs PLAN's terminal checklist.
 2. **Only `Terminal/` imports SwiftTerm.** Everything else talks to `TerminalBackend`, so the engine stays swappable (libghostty is the fallback).
-3. **Glass on chrome only.** Shelf, cards, Hub cards, pane headers, toasts and menus are glass. Terminal content sits on its own background: `Palette.paneOpacity` (80%) in panes with no blur, solid in the floating windows (quick terminal, scratchpad), the Hub's screen lines and with Reduce Transparency.
+3. **Glass on chrome only.** Shelf, cards, Hub cards, pane headers, toasts and menus are glass. Terminal content sits on its own background: `Palette.paneOpacity` (80%) in panes with no blur, solid in the floating windows (quick terminal, scratchpad, the Ask box's chat), the Hub's screen lines and with Reduce Transparency.
 4. **No tmux or any multiplexer.** Persistence is relaunching with the CLI's own resume (`claude --resume <id>`, `codex resume <id>`).
 5. **One status path.** Every status change is a `StatusEvent` (from the socket, or terminal callbacks: title, bell, exit, the zsh integration's and container hooks' `OSC 1337 ; ShojiEvent=…` reports) applied by `ThreadStore` on the main actor. UI never derives status from terminal output; the Hub's screen lines are shown, never read.
 6. **Never type into a terminal on the user's behalf** except through an explicit user action (e.g. Hub "Allow once"), sending exactly the keystroke the UI shows, and log it. Relaunching isn't typing: the zsh integration runs the resume at a restored shell's first prompt and leaves any other last command at the prompt for Return.
@@ -99,8 +100,8 @@ scripts/package.sh --install     # the same app into /Applications, Dogbar's log
 - Tests use Swift Testing; the test host runs the app headless (no shells, no socket; keep `ShojiApp.isHeadless` in sync). Suites follow features; `Support.swift` has `store.send(_:to:)` and `numberedThreads(_:)`. Extend a scenario before adding a near-duplicate test.
 - To check UI by hand, launch the built app and use `screencapture -l <windowid>`; press controls with System Events `AXPress`, never keystrokes (they go to the user's frontmost app). Launch it apart from the user's threads, with an invented home (`docs/images/README.md`); `AXPress` needs Accessibility for `osascript`.
 - **Sizes:** chrome metrics multiply by `@Environment(\.zoom)` (View › Interface Size). Terminal text is separate: `TextZoom` (⌘+ / ⌘−) plus a thread's `textSteps`.
-- **Shortcuts** go in the `Shortcut` catalog (`App/Shortcuts.swift`), which feeds both the menus and the ⌘/ sheet; the sheet's right-hand column reads the user's lists and the dog's keys from `Sources/Shared/PersonalKeys.swift`. ⌘K is the quick terminal on purpose, ⇧⌘K the scratchpad beside it.
-- Child processes get `SHOJI_THREAD_ID` and `SHOJI_SOCKET`; the zsh integration also reads `SHOJI_ZSH`, `SHOJI_USER_ZDOTDIR`, `SHOJI_CLAUDE_SETTINGS`, `SHOJI_CODEX_HOOKS`, `SHOJI_RESUME` and `SHOJI_PREFILL`, and `shoji-hook` reads `SHOJI_AGENT`. Inherited `SHOJI_*` variables are stripped first.
+- **Shortcuts** go in the `Shortcut` catalog (`App/Shortcuts.swift`), which feeds both the menus and the ⌘/ sheet; the sheet's right-hand column reads the user's lists and the dog's keys from `Sources/Shared/PersonalKeys.swift`. ⌘K is the quick terminal on purpose, ⇧⌘K the scratchpad beside it, ⌘L the Ask box.
+- Child processes get `SHOJI_THREAD_ID` and `SHOJI_SOCKET`; the zsh integration also reads `SHOJI_ZSH`, `SHOJI_USER_ZDOTDIR`, `SHOJI_CLAUDE_SETTINGS`, `SHOJI_CODEX_HOOKS`, `SHOJI_RESUME`, `SHOJI_ASK` and `SHOJI_PREFILL`, and `shoji-hook` reads `SHOJI_AGENT`. Inherited `SHOJI_*` variables are stripped first.
 - Status is never colour-only: every state has its own shape and a text label.
 - Every view gets a SwiftUI preview backed by `Threads/Mock.swift`.
 - **Comments:** only the non-obvious why (a platform quirk, an invariant, a compatibility key), one line where possible. Behaviour, menu paths and decisions live in PLAN.md and the README.

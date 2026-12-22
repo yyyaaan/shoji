@@ -33,7 +33,7 @@ struct HubHeader: View {
         HachiCorner()
             .frame(width: 44 * zoom)
             .frame(maxHeight: .infinity, alignment: .bottom)
-        Text(store.threads.count == 1 ? "1 thread" : "\(store.threads.count) threads")
+        Text(store.shelfOrder.count == 1 ? "1 thread" : "\(store.shelfOrder.count) threads")
             .font(.system(size: 13 * zoom, weight: .medium))
             .foregroundStyle(.white.opacity(0.72))
             .fixedSize()
@@ -41,7 +41,7 @@ struct HubHeader: View {
 
     @ViewBuilder
     private var pills: some View {
-        let activities = store.threads.map { store.activity(for: $0.id) }
+        let activities = store.shelfOrder.map { store.activity(for: $0.id) }
         let count = { (test: (ThreadActivity) -> Bool) in activities.filter(test).count }
         let asking = count { $0.status == .needsYou }
         let finished = count { $0.status == .done && $0.isUnseen }

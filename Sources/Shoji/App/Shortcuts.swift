@@ -31,6 +31,7 @@ extension Shortcut {
     static let openInZed = Shortcut(title: "Open in Zed", key: "e", modifiers: [.command, .shift])
     static let quickTerminal = Shortcut(title: "Quick Terminal", key: "k", hint: "in this thread's folder")
     static let scratchpad = Shortcut(title: "Scratchpad", key: "k", modifiers: [.command, .shift], hint: "kept as you type")
+    static let askClaude = Shortcut(title: "Ask Claude", key: "l", hint: "/ lists skills, ↑ recent questions")
     static let showInYourPane = Shortcut(title: "Show a Card in Your Pane", key: " ", modifiers: .option, keyLabel: "Click")
     static let recentThread = Shortcut(title: "Previous Thread", key: .tab, modifiers: .control, hint: "hold ⌃ for more")
     static let recentThreadReversed = Shortcut(title: "Recent Threads, Oldest First", key: .tab, modifiers: [.control, .shift])
@@ -70,7 +71,7 @@ struct ShortcutSection: Identifiable {
 
     static let columns: [[ShortcutSection]] = [
         [
-            ShortcutSection(title: "Threads", symbol: "rectangle.stack", shortcuts: [.newThread, .jumpToThread, .jumpToMoonThread, .showInYourPane, .recentThread, .recentThreadReversed, .nextNeedingYou, .quickTerminal, .scratchpad, .openInVSCode, .openInZed, .closeThread, .reopenClosed]),
+            ShortcutSection(title: "Threads", symbol: "rectangle.stack", shortcuts: [.newThread, .jumpToThread, .jumpToMoonThread, .showInYourPane, .recentThread, .recentThreadReversed, .nextNeedingYou, .quickTerminal, .scratchpad, .askClaude, .openInVSCode, .openInZed, .closeThread, .reopenClosed]),
             ShortcutSection(title: "Panes", symbol: "rectangle.split.2x1", shortcuts: [.nextPane, .previousPane, .splitRight, .splitDown, .toggleMaximize]),
         ],
         [
@@ -89,6 +90,7 @@ struct ShojiCommands: Commands {
     let store: ThreadStore
     let sessions: TerminalSessions
     let scratchpad: Scratchpad
+    let askBox: AskBox
     @AppStorage(TextZoom.storageKey) private var textZoom = 1.0
     @AppStorage(InterfaceSize.storageKey) private var interfaceSize = 1.0
     @FocusedBinding(\.showsShortcuts) private var showsShortcuts
@@ -106,16 +108,19 @@ struct ShojiCommands: Commands {
             button(.newThread) { store.newThread() }
             button(.quickTerminal) { sessions.togglePopup() }
             button(.scratchpad) { scratchpad.toggle() }
+            button(.askClaude) { askBox.toggle() }
         }
 
         // Off in the Hub, where the focused pane is out of sight. On an empty pane it closes the pane, the last one excepted;
-        // with the quick terminal's or the scratchpad's window at the keyboard, it closes that.
+        // with the quick terminal's, the scratchpad's or the Ask box's window at the keyboard, it closes that.
         CommandGroup(replacing: .saveItem) {
-            let inPopup = sessions.popup?.isKey == true || scratchpad.isKey
+            let inPopup = sessions.popup?.isKey == true || scratchpad.isKey || askBox.isKey
             let emptyPane = store.focusedThreadId == nil ? store.focusedPaneId.flatMap { store.layout.panes.contains($0) ? $0 : nil } : nil
             Button(emptyPane == nil || inPopup ? Shortcut.closeThread.title : "Close Pane") {
                 if let event = NSApp.currentEvent, event.type == .keyDown { FloatingPanel.swallowRepeats(of: event.keyCode) }
-                if scratchpad.isKey {
+                if askBox.isKey {
+                    askBox.close()
+                } else if scratchpad.isKey {
                     scratchpad.close()
                 } else if inPopup {
                     sessions.closePopup()
@@ -195,7 +200,7 @@ struct ShojiCommands: Commands {
         CommandGroup(before: .toolbar) {
             Toggle(Shortcut.hub.title, isOn: Bindable(store).showsHub)
                 .keyboardShortcut(Shortcut.hub.key, modifiers: Shortcut.hub.modifiers)
-                .disabled(store.isCompact || store.threads.isEmpty)
+                .disabled(store.isCompact || store.shelfOrder.isEmpty)
             Divider()
             Section("Interface Size") {
                 Picker("Interface Size", selection: $interfaceSize) {

@@ -80,9 +80,21 @@ final class ThreadStore {
     /// False while another app is in front, when even the focused pane is out of sight.
     var isAppActive = true {
         didSet {
-            if isAppActive, !oldValue, let focusedThreadId { focus(focusedThreadId) }
+            guard isAppActive, !oldValue else { return }
+            if let focusedThreadId { focus(focusedThreadId) }
+            if askIsKey, let askId { focus(askId) }
         }
     }
+    /// The Ask box's chat (⌘L): a thread like any other but in its own window, off the shelf and the panes until kept.
+    private(set) var askId: UUID?
+    /// The chat's window has the keyboard.
+    var askIsKey = false {
+        didSet { if askIsKey, !oldValue, let askId { focus(askId) } }
+    }
+    /// Claude's command line has run; until then the chat's shell sits at a prompt that isn't its end.
+    private var askHasStarted = false
+    /// Bumped to bring the chat's window to the keyboard.
+    private(set) var askFocusRequest = 0
 
     /// Kept current by `PaneGrid` so splits stay usable; zero (tests) allows any split.
     @ObservationIgnored var paneAreaSize = CGSize.zero
@@ -114,6 +126,7 @@ final class ThreadStore {
               let current = activities[event.threadId]
         else { return }
         var activity = current
+        let hadSession = threads[index].resumeId != nil
         if let agent = event.agent { activity.agent = agent }
 
         switch event.signal {
@@ -129,6 +142,7 @@ final class ThreadStore {
         case .commandStarted(let line):
             activity.isIntegrated = true
             threads[index].command = line
+            if event.threadId == askId { askHasStarted = true }
             // Only its own resume wakes it; anything else (`git pull`, `claude --version`) keeps its session to resume.
             if threads[index].isAsleep != nil, let resumeId = threads[index].resumeId, line.contains(resumeId) { threads[index].isAsleep = nil }
             activity.agent = Agent(commandLine: line)
@@ -168,7 +182,7 @@ final class ThreadStore {
         case .finished:
             activity.transition(to: .done, at: now)
             activity.detail = nil
-            activity.isUnseen = !(isAppActive && focusedThreadId == event.threadId)
+            activity.isUnseen = !isAtKeyboard(event.threadId)
         case .userInput where activity.status == .needsYou:
             // Typing into a waiting agent answers it; no hook fires until the approved tool finishes.
             activity.transition(to: .working, at: now)
@@ -197,11 +211,20 @@ final class ThreadStore {
         case .working, .needsYou, .finished:
             markActive(index, at: now)
         // The terminal's own replies to an agent's queries arrive as input too; keys need the pane at the keyboard.
-        case .userInput where isAppActive && focusedThreadId == event.threadId:
+        case .userInput where isAtKeyboard(event.threadId):
             markActive(index, at: now)
+        case .commandFinished(let code) where event.threadId == askId && current.agent != nil && hadSession && [0, 130].contains(code),
+             .exited(let code?) where event.threadId == askId && hadSession && [0, 130].contains(code):
+            // Claude was quit after answering. After a crash, or with no session (a no to trusting the folder, no `claude`),
+            // the window stays to show why.
+            removeAsk()
         default:
             break
         }
+    }
+
+    private func isAtKeyboard(_ id: UUID) -> Bool {
+        isAppActive && (id == askId ? askIsKey : focusedThreadId == id)
     }
 
     private func markActive(_ index: Int, at now: Date) {
@@ -236,23 +259,23 @@ final class ThreadStore {
 
     /// What quitting would stop. An agent idle at its prompt resumes on relaunch, so it doesn't count.
     var busyThreads: [ShojiThread] {
-        shelfOrder.filter { [.working, .needsYou, .running].contains(activity(for: $0.id).status) }
+        shelfAndAsk.filter { [.working, .needsYou, .running].contains(activity(for: $0.id).status) }
     }
 
     /// Shelf order, needs-you first: Hachi's count, the Dock badge and notifications.
     var wantingYou: [ShojiThread] {
-        let waiting = shelfOrder.filter { wantsYou($0.id) }
+        let waiting = shelfAndAsk.filter { wantsYou($0.id) }
         let asking = waiting.filter { activity(for: $0.id).status == .needsYou }
         return asking + waiting.filter { activity(for: $0.id).status != .needsYou }
     }
 
     /// Called when a pane (a thread's terminal, or an empty pane) takes keyboard focus.
     func focus(_ id: UUID, at now: Date = .now) {
-        if focusedPaneId != id { focusedPaneId = id }
+        if id != askId, focusedPaneId != id { focusedPaneId = id }
         if focusRequest == id { focusRequest = nil }
         guard var activity = activities[id], let index = threads.firstIndex(where: { $0.id == id }) else { return }
         markActive(index, at: now)
-        if recentThreadIds.first != id { recentThreadIds = [id] + recentThreadIds.filter { $0 != id } }
+        if id != askId, recentThreadIds.first != id { recentThreadIds = [id] + recentThreadIds.filter { $0 != id } }
         let current = activity
         activity.attention = 0
         if activity.status == .done { activity.transition(to: .idle, at: now) }
@@ -361,17 +384,81 @@ final class ThreadStore {
         ))
     }
 
+    // MARK: Ask box (⌘L)
+
+    /// Last on the shelf in `threads.json`, where it shows if Shoji quits before the chat is closed.
+    func openAsk(in folder: String, at now: Date = .now) -> UUID {
+        let last = shelfOrder.last
+        let thread = ShojiThread(folder: folder, group: last?.group ?? 0, order: (last?.order ?? -1) + 1)
+        activities[thread.id] = ThreadActivity(launchedAt: now)
+        askId = thread.id
+        askHasStarted = false
+        threads.append(thread)
+        return thread.id
+    }
+
+    /// Joins the shelf after the focused card, like a quick terminal still running something.
+    func keepAsk() {
+        guard let id = askId else { return }
+        askId = nil
+        askIsKey = false
+        var groups = shelfIds.map { $0.filter { $0 != id } }.filter { !$0.isEmpty }
+        if let neighbour = focusedThreadId ?? recentThreadIds.first, let place = position(of: neighbour, in: groups) {
+            groups[place.group].insert(id, at: place.index + 1)
+        } else if groups.isEmpty {
+            groups = [[id]]
+        } else {
+            groups[groups.count - 1].append(id)
+        }
+        arrange(groups)
+    }
+
+    /// Closing never stops work: a chat still working, waiting for you or not heard from joins the shelf. One that has
+    /// answered ends, and ⇧⌘T brings it back.
+    func closeAsk() {
+        guard let askId, let thread = thread(askId) else { return }
+        let hasAnswered = thread.resumeId != nil && [.done, .idle].contains(activity(for: askId).status)
+        if hasAnswered || askHasEnded { removeAsk() } else { keepAsk() }
+    }
+
+    /// Nothing runs in the chat's shell any more.
+    var askHasEnded: Bool {
+        guard let askId, let thread = thread(askId) else { return true }
+        let activity = activity(for: askId)
+        return !activity.isAlive || (askHasStarted && activity.agent == nil && thread.command == nil)
+    }
+
+    private func removeAsk() {
+        guard let id = askId, let thread = thread(id) else { return }
+        let hadKeyboard = askIsKey
+        defer { if hadKeyboard { refocus() } }
+        if thread.resumeId != nil {
+            // By way of the shelf, so ⇧⌘T knows a place for it.
+            keepAsk()
+            close(id)
+        } else {
+            askId = nil
+            askIsKey = false
+            threads.removeAll { $0.id == id }
+            activities[id] = nil
+        }
+    }
+
     // MARK: Shelf
 
     /// Cards in shelf order, grouped; the shelf draws a bar between groups.
     var shelf: [[ShojiThread]] {
-        Dictionary(grouping: threads, by: \.group)
+        Dictionary(grouping: threads.filter { $0.id != askId }, by: \.group)
             .sorted { $0.key < $1.key }
             .map { $0.value.sorted { $0.order < $1.order } }
     }
 
     var shelfOrder: [ShojiThread] {
         shelf.flatMap { $0 }
+    }
+
+    private var shelfAndAsk: [ShojiThread] {
+        shelfOrder + (askId.flatMap(thread).map { [$0] } ?? [])
     }
 
     func numbered(_ keys: NumberKeys) -> [ShojiThread] {
@@ -470,6 +557,7 @@ final class ThreadStore {
         for (group, ids) in groups.enumerated() {
             for (order, id) in ids.enumerated() { placement[id] = (group, order) }
         }
+        if let askId { placement[askId] = (max(groups.count - 1, 0), groups.last?.count ?? 0) }
         threads = threads.map { thread in
             guard let place = placement[thread.id] else { return thread }
             var thread = thread
@@ -485,6 +573,7 @@ final class ThreadStore {
     /// On screen: focus only; gone: ignored.
     func open(_ id: UUID) {
         guard thread(id) != nil else { return }
+        guard id != askId else { return askFocusRequest += 1 }
         if layout.panes.contains(id), id != focusedThreadId {
             paneGlow = PaneGlow(threadId: id, serial: (paneGlow?.serial ?? 0) + 1)
         }
@@ -684,8 +773,9 @@ final class ThreadStore {
     /// Opens the next thread in shelf order that wants the user, wrapping around. False when none does.
     @discardableResult
     func openNextNeedingYou() -> Bool {
-        let order = shelfOrder
-        let start = order.firstIndex { $0.id == focusedThreadId }.map { $0 + 1 } ?? 0
+        let order = shelfAndAsk
+        let current = askIsKey ? askId : focusedThreadId
+        let start = order.firstIndex { $0.id == current }.map { $0 + 1 } ?? 0
         let rotated = order[start...] + order[..<start]
         guard let next = rotated.first(where: { wantsYou($0.id) }) else { return false }
         open(next.id)

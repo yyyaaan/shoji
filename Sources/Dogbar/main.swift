@@ -169,9 +169,24 @@ func fetchPRs(_ completion: @escaping @Sendable ([[PR]]?, String?) -> Void) {
     // No token is "not connected", not an error.
     guard let token = githubToken() else { return completion(nil, nil) }
 
-    let queries = queries
+    let queries = queries, team = team, slug = team.split(separator: "/").map(String.init)
+    let members = slug.count == 2
+        ? "members: organization(login: \(graphQLString(slug[0]))) { team(slug: \(graphQLString(slug[1]))) { members(first: 100) { nodes { login } } } }" : ""
+    let involved = """
+        viewer { login } \(members)
+        involved: search(type: ISSUE, query: \(graphQLString(involvedQuery)), first: 100) {
+          nodes { ... on PullRequest { number title url reviewDecision repository { nameWithOwner } viewerLatestReview { state }
+            latestOpinionatedReviews(first: 20) { nodes { state author { login } onBehalfOf(first: 5) { nodes { combinedSlug } } } }
+            timelineItems(last: 50, itemTypes: [REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT]) { nodes { __typename
+              ... on ReviewRequestedEvent { requestedReviewer { ... on User { login } ... on Team { combinedSlug } } }
+              ... on ReviewRequestRemovedEvent { requestedReviewer { ... on User { login } ... on Team { combinedSlug } } }
+            } }
+          } }
+        }
+
+        """
     // No team, no Team query.
-    let body = "query {" + queries.enumerated().filter { !$0.element.1.isEmpty }.map {
+    let body = "query {" + involved + queries.enumerated().filter { !$0.element.1.isEmpty }.map {
         """
         q\($0.offset): search(type: ISSUE, query: \(graphQLString($0.element.1)), first: \(perQueryLimit)) {
           nodes { ... on PullRequest { number title url reviewDecision repository { nameWithOwner } } }
@@ -194,23 +209,50 @@ func fetchPRs(_ completion: @escaping @Sendable ([[PR]]?, String?) -> Void) {
         guard let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return completion(nil, "Unreadable response")
         }
-        if let errors = json["errors"] as? [[String: Any]], let message = errors.first?["message"] as? String {
-            return completion(nil, message)
-        }
+        // Without the members or the reviewed PRs the open requests still count, so those errors don't fail the fetch.
+        let errors = (json["errors"] as? [[String: Any]] ?? []).filter { !["members", "involved"].contains(($0["path"] as? [Any])?.first as? String) }
+        if let message = errors.first?["message"] as? String { return completion(nil, message) }
         guard let payload = json["data"] as? [String: Any] else { return completion(nil, "No data in response") }
 
-        completion((0..<queries.count).map { index in
-            let nodes = (payload["q\(index)"] as? [String: Any])?["nodes"] as? [[String: Any]] ?? []
-            return nodes.compactMap { node in
-                guard let number = node["number"] as? Int, let title = node["title"] as? String,
-                      let url = node["url"] as? String,
-                      let repo = (node["repository"] as? [String: Any])?["nameWithOwner"] as? String
-                else { return nil }
-                return PR(repo: repo, number: number, title: title, url: url,
-                          reviewDecision: node["reviewDecision"] as? String)
-            }
-        }, nil)
+        var groups = (0..<queries.count).map { nodes(payload["q\($0)"]).compactMap(pullRequest) }
+        let asked = nodes(payload["involved"])
+        let queue = ReviewQueue(you: (payload["viewer"] as? [String: Any])?["login"] as? String ?? "", team: team,
+                                members: nodes(((payload["members"] as? [String: Any])?["team"] as? [String: Any])?["members"]).compactMap { $0["login"] as? String })
+        let slugs = queue.groups(me: groups[0].map(\.slug), team: groups[1].map(\.slug), involved: asked.compactMap(involvement))
+        let bySlug = Dictionary((groups[0] + groups[1] + asked.compactMap(pullRequest)).map { ($0.slug, $0) }, uniquingKeysWith: { first, _ in first })
+        groups[0] = slugs.me.compactMap { bySlug[$0] }
+        groups[1] = slugs.team.compactMap { bySlug[$0] }
+        completion(groups, nil)
     }.resume()
+}
+
+private func nodes(_ connection: Any?) -> [[String: Any]] {
+    // One it can't show comes as null.
+    ((connection as? [String: Any])?["nodes"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+}
+
+private func pullRequest(_ node: [String: Any]) -> PR? {
+    guard let number = node["number"] as? Int, let title = node["title"] as? String, let url = node["url"] as? String,
+          let repo = (node["repository"] as? [String: Any])?["nameWithOwner"] as? String
+    else { return nil }
+    return PR(repo: repo, number: number, title: title, url: url, reviewDecision: node["reviewDecision"] as? String)
+}
+
+private func involvement(_ node: [String: Any]) -> Involvement? {
+    guard let pr = pullRequest(node) else { return nil }
+    return Involvement(
+        slug: pr.slug,
+        requests: nodes(node["timelineItems"]).compactMap { event in
+            let reviewer = event["requestedReviewer"] as? [String: Any]
+            guard let name = (reviewer?["login"] ?? reviewer?["combinedSlug"]) as? String else { return nil }
+            return (name, event["__typename"] as? String == "ReviewRequestRemovedEvent")
+        },
+        approvals: nodes(node["latestOpinionatedReviews"]).compactMap { review in
+            guard review["state"] as? String == "APPROVED", let author = (review["author"] as? [String: Any])?["login"] as? String else { return nil }
+            return (author, nodes(review["onBehalfOf"]).compactMap { $0["combinedSlug"] as? String })
+        },
+        youReviewed: node["viewerLatestReview"] is [String: Any]
+    )
 }
 
 // MARK: - Worktrees

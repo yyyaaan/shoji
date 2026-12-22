@@ -9,6 +9,8 @@ enum ShojiOptions {
     static let sleepsIdleAgents = "sleepsIdleAgents"
     static let markdownReaderFound = "markdownReaderFound"
     static let notificationsDenied = "notificationsDenied"
+    /// The folder the Ask box's Claude runs in; its `CLAUDE.md`, settings and skills are the setup. A string, unset until chosen.
+    static let askFolder = "askFolder"
     static let claudeContainerHooks = "claudeContainerHooks"
     static let codexContainerHooks = "codexContainerHooks"
 
@@ -20,7 +22,7 @@ enum ShojiOptions {
     static let published = Notification.Name("fi.yan.shoji.optionsPublished")
 
     /// The values travel in the notification: one process's defaults can lag another's write.
-    static func post(_ name: Notification.Name, _ values: [String: Bool], shojiID: String) {
+    static func post(_ name: Notification.Name, _ values: [String: Any], shojiID: String) {
         DistributedNotificationCenter.default().postNotificationName(name, object: shojiID, userInfo: values, deliverImmediately: true)
     }
 }

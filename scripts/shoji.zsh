@@ -3,7 +3,7 @@
 #
 # - Reports the folder and each command to Shoji (iTerm2-style OSC 1337 sequences, never output scraping).
 # - Gives `claude` and `codex` Shoji's status hooks for this shell only (--settings, -c; ~/.claude and ~/.codex are untouched).
-# - After a relaunch, resumes the thread's agent session, or leaves its last command at the prompt.
+# - After a relaunch, resumes the thread's agent session, or leaves its last command at the prompt; an Ask box chat starts Claude.
 
 typeset -gi _shoji_running=0 _shoji_tty=1
 
@@ -27,6 +27,11 @@ _shoji_chpwd() {
 }
 
 _shoji_preexec() {
+  # The Ask box shows the question itself, so its command line goes.
+  if [[ -n ${SHOJI_ASK-} ]]; then
+    unset SHOJI_ASK
+    builtin print -rn -- $'\e[H\e[2J'
+  fi
   _shoji_running=1
   _shoji_report "cmd;$1"
 }

@@ -4,6 +4,7 @@ struct MainView: View {
     @Environment(ThreadStore.self) private var store
     @Environment(TerminalSessions.self) private var sessions: TerminalSessions?
     @Environment(Scratchpad.self) private var scratchpad: Scratchpad?
+    @Environment(AskBox.self) private var askBox: AskBox?
     /// Interface size (chrome); terminal text is `textZoom`.
     @AppStorage(InterfaceSize.storageKey) private var zoom = 1.0
     @AppStorage(TextZoom.storageKey) private var textZoom = 1.0
@@ -15,7 +16,7 @@ struct MainView: View {
     var body: some View {
         let inHub = store.showsHub && !store.isCompact
         VStack(spacing: store.isCompact || inHub ? 6 : 14) {
-            if store.threads.isEmpty {
+            if store.shelfOrder.isEmpty {
                 welcome
             } else {
                 if store.isCompact {
@@ -101,6 +102,20 @@ struct MainView: View {
                     },
                     onKeyChange: { scratchpad.isKey = $0 },
                     focusRequest: scratchpad.focusRequest
+                )
+            }
+        }
+        .background {
+            if let askBox, askBox.isOpen {
+                FloatingPanelHost(
+                    content: AnyView(AskView(box: askBox, terminal: store.askId.flatMap { sessions?.terminal(for: $0) }).environment(\.zoom, zoom)),
+                    place: { askBox.place(in: $0, zoom: zoom) },
+                    onKey: { askBox.key($0, plain: $1) },
+                    onKeyChange: askBox.keyChanged,
+                    focusRequest: askBox.focusRequest + store.askFocusRequest,
+                    isBare: true,
+                    height: askBox.fieldHeight,
+                    isGrown: askBox.showsChat
                 )
             }
         }
