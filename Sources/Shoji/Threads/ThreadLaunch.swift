@@ -15,6 +15,15 @@ struct LaunchContext: Sendable {
     var zsh: Zsh?
     var environment: [String: String]
 
+    /// Set by Xcode, launchd, a parent Claude Code or a Shoji that launched this one; children shouldn't inherit them.
+    private static let strippedVariablePrefixes = ["DYLD_", "__XCODE", "__CF", "XPC_", "CLAUDECODE", "CLAUDE_CODE_", "SHOJI_"]
+
+    var commandEnvironment: [String: String] {
+        var environment = environment.filter { name, _ in !Self.strippedVariablePrefixes.contains { name.hasPrefix($0) } }
+        environment["LANG"] = environment["LANG"] ?? "en_US.UTF-8"
+        return environment
+    }
+
     static func current(socketPath: String, supportFolder: URL) -> LaunchContext {
         let environment = ProcessInfo.processInfo.environment
         let accountShell = getpwuid(getuid()).flatMap { String(validatingCString: $0.pointee.pw_shell) }
@@ -85,9 +94,6 @@ extension ShojiThread {
         return launch
     }
 
-    /// Set by Xcode, launchd, a parent Claude Code or a Shoji that launched this one; children shouldn't inherit them.
-    private static let strippedVariablePrefixes = ["DYLD_", "__XCODE", "__CF", "XPC_", "CLAUDECODE", "CLAUDE_CODE_", "SHOJI_"]
-
     /// The saved folder, or home when it no longer exists.
     private var startDirectory: String {
         let path = (folder as NSString).expandingTildeInPath
@@ -96,13 +102,10 @@ extension ShojiThread {
     }
 
     private func launchEnvironment(_ context: LaunchContext) -> [String: String] {
-        var environment = context.environment.filter { name, _ in
-            !Self.strippedVariablePrefixes.contains { name.hasPrefix($0) }
-        }
+        var environment = context.commandEnvironment
         environment["TERM"] = "xterm-256color"
         environment["COLORTERM"] = "truecolor"
         environment["TERM_PROGRAM"] = "Shoji"
-        environment["LANG"] = environment["LANG"] ?? "en_US.UTF-8"
         environment["SHOJI_THREAD_ID"] = id.uuidString
         environment["SHOJI_SOCKET"] = context.socketPath
         guard let zsh = context.zsh else { return environment }

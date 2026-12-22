@@ -6,6 +6,7 @@ struct ShojiApp: App {
     @State private var store: ThreadStore
     @State private var sessions: TerminalSessions
     @State private var scratchpad: Scratchpad
+    @State private var askHachi: AskHachi
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     private let hookServer: HookServer?
 
@@ -47,8 +48,14 @@ struct ShojiApp: App {
         let context = LaunchContext.current(socketPath: socketPath, supportFolder: Self.isHeadless ? FileManager.default.temporaryDirectory : Self.supportFolder)
         let sessions = TerminalSessions(store: store, context: context)
         _sessions = State(initialValue: sessions)
+        let askHachi = AskHachi(store: store, environment: context.commandEnvironment, defaults: Self.isHeadless ? nil : .standard)
+        _askHachi = State(initialValue: askHachi)
         if !Self.isHeadless {
             DogbarHelper.start()
+            // A command still running would outlive Shoji and its time limit.
+            NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { askHachi.close() }
+            }
             // The listener's block keeps the notifier alive.
             OptionsBridge.listen(store: store, notifier: Notifier(store: store))
             AppDelegate.store = store
@@ -69,6 +76,7 @@ struct ShojiApp: App {
                 .environment(store)
                 .environment(sessions)
                 .environment(scratchpad)
+                .environment(askHachi)
                 .onChange(of: store.threads.map(\.id), initial: true) { sessions.sync() }
                 .onChange(of: store.hachiOnFinish) { _, isOn in
                     if !Self.isHeadless { UserDefaults.standard.set(isOn, forKey: ShojiOptions.hachiOnFinish) }
@@ -78,7 +86,7 @@ struct ShojiApp: App {
         .windowResizability(.contentMinSize)
         .windowStyle(.hiddenTitleBar)
         .windowBackgroundDragBehavior(.enabled)
-        .commands { ShojiCommands(store: store, sessions: sessions, scratchpad: scratchpad) }
+        .commands { ShojiCommands(store: store, sessions: sessions, scratchpad: scratchpad, askHachi: askHachi) }
     }
 
     private static func startHookServer(at path: String, feeding store: ThreadStore) -> HookServer? {

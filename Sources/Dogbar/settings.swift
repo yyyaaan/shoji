@@ -24,6 +24,7 @@ final class SettingsModel: ObservableObject {
     @Published var notifyWhenAway = true { didSet { setShoji(ShojiOptions.notifyWhenAway, notifyWhenAway) } }
     @Published var readsMarkdown = false { didSet { setShoji(ShojiOptions.readsMarkdown, readsMarkdown) } }
     @Published var sleepsIdleAgents = true { didSet { setShoji(ShojiOptions.sleepsIdleAgents, sleepsIdleAgents) } }
+    @Published var hachiCommand = "" { didSet { setHachiCommand() } }
     @Published private(set) var markdownReaderFound = false
     @Published private(set) var notificationsDenied = false
     private let shoji = shojiID.flatMap(UserDefaults.init(suiteName:))
@@ -56,6 +57,7 @@ final class SettingsModel: ObservableObject {
         notifyWhenAway = shojiOption(ShojiOptions.notifyWhenAway)
         readsMarkdown = shojiOption(ShojiOptions.readsMarkdown)
         sleepsIdleAgents = shojiOption(ShojiOptions.sleepsIdleAgents)
+        hachiCommand = shoji?.string(forKey: ShojiOptions.hachiCommand) ?? ""
         markdownReaderFound = shoji?.bool(forKey: ShojiOptions.markdownReaderFound) ?? false
         notificationsDenied = shoji?.bool(forKey: ShojiOptions.notificationsDenied) ?? false
         loading = false
@@ -90,6 +92,13 @@ final class SettingsModel: ObservableObject {
         guard !loading, let shojiID else { return }
         shoji?.set(value, forKey: key)
         ShojiOptions.post(ShojiOptions.changed, [key: value], shojiID: shojiID)
+    }
+
+    private func setHachiCommand() {
+        guard !loading, let shojiID else { return }
+        let command = hachiCommand.trimmingCharacters(in: .whitespaces)
+        shoji?.set(command, forKey: ShojiOptions.hachiCommand)
+        ShojiOptions.post(ShojiOptions.changed, [ShojiOptions.hachiCommand: command], shojiID: shojiID)
     }
 
     private func shojiOption(_ key: String) -> Bool {
@@ -167,6 +176,14 @@ struct SettingsView: View {
                 Text("Hachi")
             } footer: {
                 Text("Hachi always comes when an agent needs you; with the first on, also when one finishes and you haven't looked. Notifications come while Shoji's window is out of sight.")
+                    .foregroundStyle(.secondary)
+            }
+            Section {
+                TextField("Command", text: $m.hachiCommand, prompt: Text("~/bin/hachi"))
+            } header: {
+                Text("Ask Hachi (⌘L)")
+            } footer: {
+                Text("Runs with your question as its last argument and shows what it prints. Exit code 0 means done, and a short reply then closes by itself; 3 means nothing found, any other a failure.")
                     .foregroundStyle(.secondary)
             }
             Section {

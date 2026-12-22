@@ -4,6 +4,7 @@ struct MainView: View {
     @Environment(ThreadStore.self) private var store
     @Environment(TerminalSessions.self) private var sessions: TerminalSessions?
     @Environment(Scratchpad.self) private var scratchpad: Scratchpad?
+    @Environment(AskHachi.self) private var askHachi: AskHachi?
     /// Interface size (chrome); terminal text is `textZoom`.
     @AppStorage(InterfaceSize.storageKey) private var zoom = 1.0
     @AppStorage(TextZoom.storageKey) private var textZoom = 1.0
@@ -101,6 +102,19 @@ struct MainView: View {
                     },
                     onKeyChange: { scratchpad.isKey = $0 },
                     focusRequest: scratchpad.focusRequest
+                )
+            }
+        }
+        .background {
+            if let askHachi, askHachi.isOpen {
+                FloatingPanelHost(
+                    content: AnyView(AskHachiView(hachi: askHachi).environment(\.zoom, zoom)),
+                    place: { askHachi.place(in: $0, zoom: zoom) },
+                    onKey: { askHachi.key($0, plain: $1) },
+                    onKeyChange: askHachi.keyChanged,
+                    focusRequest: askHachi.focusRequest,
+                    isBare: true,
+                    height: askHachi.height
                 )
             }
         }

@@ -95,7 +95,7 @@ struct ScratchpadView: View {
             header
                 .gesture(WindowDragGesture())
                 .allowsWindowActivationEvents(true)
-            PlainTextEditor(text: $scratchpad.text, fontSize: TerminalSessions.baseFontSize * textZoom)
+            PlainTextEditor(text: $scratchpad.text, font: .monospacedSystemFont(ofSize: TerminalSessions.baseFontSize * textZoom, weight: .regular))
                 .padding(.leading, 10)
                 .padding(.vertical, 8)
         }
@@ -129,57 +129,4 @@ struct ScratchpadView: View {
     scratchpad.text = "docker compose logs -f api\nssh staging 'tail -f /var/log/app.log'"
     return ScratchpadView(scratchpad: scratchpad)
         .frame(width: 560, height: 320)
-}
-
-/// Plain text with every substitution off, so commands pasted in and copied out stay exactly as typed.
-private struct PlainTextEditor: NSViewRepresentable {
-    @Binding var text: String
-    let fontSize: CGFloat
-
-    func makeNSView(context: Context) -> NSScrollView {
-        let scrollView = NSTextView.scrollableTextView()
-        scrollView.drawsBackground = false
-        let textView = scrollView.documentView as! NSTextView
-        textView.delegate = context.coordinator
-        textView.isRichText = false
-        textView.importsGraphics = false
-        textView.allowsUndo = true
-        textView.drawsBackground = false
-        textView.isAutomaticQuoteSubstitutionEnabled = false
-        textView.isAutomaticDashSubstitutionEnabled = false
-        textView.isAutomaticTextReplacementEnabled = false
-        textView.isAutomaticSpellingCorrectionEnabled = false
-        textView.isContinuousSpellCheckingEnabled = false
-        textView.isAutomaticLinkDetectionEnabled = false
-        textView.string = text
-        textView.textColor = NSColor(Palette.text)
-        textView.insertionPointColor = NSColor(Palette.text)
-        DispatchQueue.main.async { textView.window?.makeFirstResponder(textView) }
-        return scrollView
-    }
-
-    func updateNSView(_ scrollView: NSScrollView, context: Context) {
-        let textView = scrollView.documentView as! NSTextView
-        context.coordinator.text = $text
-        if textView.string != text { textView.string = text }
-        if textView.font?.pointSize != fontSize { textView.font = .monospacedSystemFont(ofSize: fontSize, weight: .regular) }
-    }
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(text: $text)
-    }
-
-    @MainActor
-    final class Coordinator: NSObject, NSTextViewDelegate {
-        var text: Binding<String>
-
-        init(text: Binding<String>) {
-            self.text = text
-        }
-
-        func textDidChange(_ notification: Notification) {
-            guard let textView = notification.object as? NSTextView else { return }
-            text.wrappedValue = textView.string
-        }
-    }
 }

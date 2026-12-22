@@ -3,6 +3,7 @@
 Hachi, an Akita in fuller ink (Quiet Balance C, one ear tip relaxed), is static decoration for threads that want you; status shapes, labels, badges and colours stay authoritative.
 
 - Hachi appears on needs-you cards and, with Settings › Shoji › Show Hachi when an agent finishes, on agent turns finished unseen (`ThreadStore.wantsYou`). The window corner counts the same set and opens the next one; otherwise it stays empty.
+- Hachi also sits at the start of the Ask Hachi field (⌘L), only while it is open; there the dog is who you ask, not a thread that wants you.
 - No welcome illustration, terminal decoration or toolbar glyph. Idle is the [Torii](../status/README.md); an unseen finish keeps its checkmark and gets the [quiet finish](../completion/README.md) halo with or without Hachi.
 - The app icon is the face only between shoji panels: no paws, no Torii.
 
@@ -25,6 +26,7 @@ The portrait's white face is opaque and everything outside the silhouette transp
 | Mini card | None |
 | Window corner | 36 × 36, capped at 58 (the column is 78 at any size), under the window buttons, bottom aligned with the cards; count badge top-trailing |
 | Hub corner | 36 × 36 beside the window buttons, bottom aligned in the 44 pt row |
+| Ask Hachi (⌘L) | 34 × 34 before the text, on its first line |
 | Hub card | 26 × 26 after the pane actions and before the trailing folder links |
 
 ## Rendering
