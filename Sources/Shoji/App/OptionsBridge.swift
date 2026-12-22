@@ -11,9 +11,9 @@ enum OptionsBridge {
         UserDefaults.standard.set(ContainerHooks.codexConfig, forKey: ShojiOptions.codexContainerHooks)
         DistributedNotificationCenter.default().addObserver(forName: ShojiOptions.changed, object: shojiID, queue: .main) { note in
             let values = (note.userInfo ?? [:]).reduce(into: [String: Bool]()) { if let key = $1.key as? String { $0[key] = $1.value as? Bool } }
-            let askFolder = note.userInfo?[ShojiOptions.askFolder] as? String
+            let hachiCommand = note.userInfo?[ShojiOptions.hachiCommand] as? String
             MainActor.assumeIsolated {
-                if let askFolder { return UserDefaults.standard.set(askFolder, forKey: ShojiOptions.askFolder) }
+                if let hachiCommand { return UserDefaults.standard.set(hachiCommand, forKey: ShojiOptions.hachiCommand) }
                 // No values: Settings came forward and asks for a fresh state (a no undone in System Settings).
                 if values.isEmpty { notifier?.refreshPermission() }
                 for (key, value) in values {

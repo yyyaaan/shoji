@@ -33,7 +33,7 @@ Shoji is deliberately not an editor, a diff viewer or an agent client. It never 
 - **The Hub.** ⇧⌘H, or the lantern at the top right, swaps the panes for a card per thread, in your shelf's order: what it's waiting on or just did, its folder and git branch, its last lines, and one click into it. Esc goes back.
 - **Panes that stay out of the way.** Split any pane in any direction (⌘D, ⇧⌘D, its header's menu, or drop a card on its edge) and drag the gaps to resize. Click a card to go to its thread; ⌥-click brings it to your pane, and dropping a card, or picking it from the chevron beside a pane's name, puts it exactly there. Other panes never change behind your back, so a dev server's log stays put. Closing a thread leaves its pane empty, with a short list to pick the next one from; ⌘W again closes the pane. Closed something by accident? ⇧⌘T brings it back, the agent resumed. Files dropped on a terminal paste their paths, so a screenshot reaches Claude Code.
 - **Beside your editor.** Put Shoji in Split View next to a full-screen Zed or Chrome and drag the divider narrow: it turns compact, one column of one or two terminals, each picking its thread from a dropdown. It starts from the right-hand side of your layout; widen it and your full layout is back.
-- **Ask Claude from anywhere in Shoji.** ⌘L opens a Spotlight-like field; Return starts the real `claude` with your question in a folder you choose in Settings, whose `CLAUDE.md` and skills set it up. Follow up right there, keep the chat as a thread, or close it.
+- **Ask Hachi.** ⌘L opens a Spotlight-like field that hands what you type to a command of your own, set in Settings, and shows its reply: a script that opens your files and links, say. After exit code 0 a short reply closes by itself; a longer one, or any other code, keeps the field open.
 - **Keyboard first.** ⌘K (or the bamboo at the top right) pops up a quick terminal in your thread's folder, in a window that stays while you work in the panes; ⇧⌘K keeps a plain-text scratchpad, the same note as the dog's Memo; ⌃Tab flips back to the thread you were just in, like ⌘Tab; ⌘J finds the next agent waiting on you. Hold ⌘ to see each card's key: 1–9 for ⌘1–9, ⌥1–⌥9 on moon cards, and ⌘/ for every shortcut.
 - **Sizes your way.** ⌘+ and ⌘− size the terminal text, View › Interface Size the chrome, and ⌥⌘+ / ⌥⌘− keep one pane bigger or smaller than the rest.
 - **Real terminals, native chrome.** SwiftTerm with Metal, your login shell's environment, 10,000 lines of scrollback. Liquid Glass on the chrome; terminals sit on a dark background that lets a little of the window's light through, never blurred.
@@ -85,7 +85,7 @@ Every version merged to `main` publishes a DMG on [Releases](https://github.com/
 | New thread (next to the current card) | ⌘N |
 | Quick terminal in this folder (closing keeps a running command as a thread) | ⌘K |
 | Scratchpad (plain text, kept; the dog's Memo too) | ⇧⌘K |
-| Ask Claude (`/` lists skills, ↑ recent questions) | ⌘L |
+| Ask Hachi (runs your command; ↑ recent questions) | ⌘L |
 | Close thread (asks while something runs); its pane stays empty, ⌘W again closes it | ⌘W |
 | Reopen the last closed pane or thread | ⇧⌘T |
 | Jump to card 1–9 (hold ⌘ to see the numbers; marked cards skipped) | ⌘1 … ⌘9 |

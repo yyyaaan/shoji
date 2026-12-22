@@ -9,8 +9,8 @@ enum ShojiOptions {
     static let sleepsIdleAgents = "sleepsIdleAgents"
     static let markdownReaderFound = "markdownReaderFound"
     static let notificationsDenied = "notificationsDenied"
-    /// The folder the Ask box's Claude runs in; its `CLAUDE.md`, settings and skills are the setup. A string, unset until chosen.
-    static let askFolder = "askFolder"
+    /// The command line ⌘L runs with the question as its last argument. A string, empty until set.
+    static let hachiCommand = "hachiCommand"
     static let claudeContainerHooks = "claudeContainerHooks"
     static let codexContainerHooks = "codexContainerHooks"
 

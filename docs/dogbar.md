@@ -41,7 +41,7 @@ From 20 minutes before a meeting a small countdown leads the dog in the menu bar
 
 ## Settings
 
-**⌘,** in the panel or in Shoji, or Settings in the footer's `…`. One window, Shoji Settings, with three tabs: **Shoji** (Hachi on finishes, notifications, the Ask box's folder, sleeping agents, mdv, the container hooks to copy; see `ShojiOptions`), **Dogbar** and **Connections** (below). Shoji's ⌘, opens Shoji, the dog's ⌘, and gear Dogbar, a "not connected" note or the calendar tile Connections, whose empty state is the first-run guide.
+**⌘,** in the panel or in Shoji, or Settings in the footer's `…`. One window, Shoji Settings, with three tabs: **Shoji** (Hachi on finishes, notifications, Ask Hachi's command, sleeping agents, mdv, the container hooks to copy; see `ShojiOptions`), **Dogbar** and **Connections** (below). Shoji's ⌘, opens Shoji, the dog's ⌘, and gear Dogbar, a "not connected" note or the calendar tile Connections, whose empty state is the first-run guide.
 
 **Connections** tab:
 - **GitHub, Linear and Calendar:** GitHub and Linear read Connected, Not connected, or Token found when the last fetch failed (with its error), the last two with the line to store a token, a link to make one, and Check Again. Calendar reads Allowed, Allow… while macOS hasn't asked, or Open System Settings after a no (macOS asks only once).

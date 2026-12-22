@@ -7,6 +7,7 @@ struct PlainTextEditor: NSViewRepresentable {
     let font: NSFont
     /// No padding of its own, to line up with a label beside it.
     var isBare = false
+    var isEditable = true
 
     func makeNSView(context: Context) -> NSScrollView {
         let scrollView = NSTextView.scrollableTextView()
@@ -39,8 +40,13 @@ struct PlainTextEditor: NSViewRepresentable {
     func updateNSView(_ scrollView: NSScrollView, context: Context) {
         let textView = scrollView.documentView as! NSTextView
         context.coordinator.text = $text
-        if textView.string != text { textView.string = text }
+        if textView.string != text {
+            textView.string = text
+            // Undo steps recorded against the old text can point past the new one's end.
+            textView.undoManager?.removeAllActions()
+        }
         if textView.font != font { textView.font = font }
+        if textView.isEditable != isEditable { textView.isEditable = isEditable }
     }
 
     func makeCoordinator() -> Coordinator {

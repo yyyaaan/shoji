@@ -91,9 +91,8 @@ struct FloatingPanelHost: NSViewRepresentable {
     /// A change brings the window back to the keyboard.
     var focusRequest = 0
     var isBare = false
-    /// A bare window's stage: a change of height follows the content at once, `isGrown` animates it to its full, resizable size.
+    /// A bare window follows its content's height.
     var height: CGFloat = 0
-    var isGrown = false
 
     func makeNSView(context: Context) -> Anchor {
         Anchor(host: self)
@@ -116,7 +115,6 @@ struct FloatingPanelHost: NSViewRepresentable {
         private var focusRequest: Int
         private let isBare: Bool
         private var height: CGFloat
-        private var isGrown: Bool
 
         init(host: FloatingPanelHost) {
             hosting = NSHostingView(rootView: host.content)
@@ -128,7 +126,6 @@ struct FloatingPanelHost: NSViewRepresentable {
             focusRequest = host.focusRequest
             isBare = host.isBare
             height = host.height
-            isGrown = host.isGrown
             super.init(frame: .zero)
         }
 
@@ -150,28 +147,13 @@ struct FloatingPanelHost: NSViewRepresentable {
         }
 
         private func resize(for host: FloatingPanelHost) {
-            guard host.isGrown != isGrown || (!isGrown && host.height != height) else { return }
-            let grows = host.isGrown && !isGrown
-            isGrown = host.isGrown
+            guard host.height != height else { return }
             height = host.height
-            guard let panel, let parent = panel.parent else { return }
-            let frame = place(parent.frame)
-            if isGrown { panel.styleMask.insert(.resizable) } else { panel.styleMask.remove(.resizable) }
-            panel.minSize = isGrown ? CGSize(width: 360, height: 160) : .zero
             // Later, never inside the SwiftUI update that asked for it.
             Task { @MainActor in
-                if grows, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
-                    NSAnimationContext.runAnimationGroup { context in
-                        context.duration = AskView.growth
-                        context.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 0.9, 0.25, 1)
-                        panel.animator().setFrame(frame, display: true)
-                    } completionHandler: {
-                        MainActor.assumeIsolated { panel.invalidateShadow() }
-                    }
-                } else {
-                    panel.setFrame(frame, display: true)
-                    panel.invalidateShadow()
-                }
+                guard let panel, let parent = panel.parent else { return }
+                panel.setFrame(place(parent.frame), display: true)
+                panel.invalidateShadow()
             }
         }
 
@@ -179,7 +161,6 @@ struct FloatingPanelHost: NSViewRepresentable {
             super.viewDidMoveToWindow()
             guard panel == nil, let parent = window else { return }
             let panel = FloatingPanel(content: hosting, frame: place(parent.frame), isBare: isBare)
-            if isBare, isGrown { panel.styleMask.insert(.resizable) }
             panel.onKey = { [weak self] in self?.onKey($0, $1) ?? false }
             // Later, never inside the SwiftUI update that opened it.
             panel.onKeyChange = { [weak self] isKey in Task { @MainActor in self?.onKeyChange(isKey) } }

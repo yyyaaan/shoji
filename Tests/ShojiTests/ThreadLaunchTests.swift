@@ -62,24 +62,6 @@ struct ThreadLaunchTests {
         #expect(launch.environment["SHOJI_RESUME"] == nil)
     }
 
-    @Test func askingRunsClaudeWithTheQuestionAsItsArgument() {
-        let ask = ShojiThread(folder: "/tmp").launch(asking: "it's\n-- 2 lines; $HOME `x`", in: context)
-        #expect(ask.arguments == ["-l", "-i"])
-        #expect(ask.environment["SHOJI_RESUME"] == #"claude -- 'it'\''s"# + "\n-- 2 lines; $HOME `x`'")
-        #expect(ask.environment["SHOJI_ASK"] == "1")
-        // Alone, `claude -- update` would update Claude Code.
-        #expect(ShojiThread.askCommand("update") == "claude -- 'update '")
-
-        // Without the integration Claude is the process itself, and its hooks come along.
-        var bash = context
-        bash.shell = "/bin/bash"
-        bash.zsh = nil
-        let bare = ShojiThread(folder: "/tmp").launch(asking: "hello there", in: bash)
-        let command = bare.arguments.last ?? ""
-        #expect(command.hasPrefix("exec claude --settings '{") && command.hasSuffix("' -- 'hello there'"))
-        #expect(bare.environment["SHOJI_AGENT"] == "claude" && bare.environment["SHOJI_RESUME"] == nil)
-    }
-
     @Test func codexHooksAreOneInlineTable() {
         let override = CodexHooks.configOverride(hookCommand: #"'/Apps/My "Dev" \ Shoji.app/shoji-hook'"#)
         let group = #"[{hooks=[{type="command",command="'/Apps/My \"Dev\" \\ Shoji.app/shoji-hook'",timeout=3}]}]"#
