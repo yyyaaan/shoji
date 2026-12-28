@@ -924,7 +924,11 @@ final class DogBar: NSObject, NSApplicationDelegate {
             window.isReleasedWhenClosed = false
             window.center()
             NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.applySettings() }
+                MainActor.assumeIsolated {
+                    // Ends the edit in a field that applies only then (the sleep days).
+                    self?.settingsWindow?.makeFirstResponder(nil)
+                    self?.applySettings()
+                }
             }
             NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: window, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.settings.askShoji() }

@@ -5,7 +5,7 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 ## Status
 
 - **Released:** v0.15.0.
-- **In progress (`open-with`, v0.16.0):** the user picks what a click on the meeting tile and on a .md link opens; Ask Hachi waits 1 minute. Merging publishes it; then the checks under Now.
+- **In progress (`open-with`, v0.16.0):** the user picks what a click on the meeting tile and on a .md link opens, and after how many days an unused agent sleeps; Ask Hachi waits 1 minute. Merging publishes it; then the checks under Now.
 - **Blockers:** none.
 
 ## Tasks
@@ -34,7 +34,7 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 **Agents and threads**
 - [ ] `cd ~/x; claude` on one line: the card's folder changes as Claude starts, not when it quits
 - [ ] Codex after a quit and reopen comes back with `codex resume`, also through an alias (`alias cx=codex`)
-- [ ] Sleeping agents without the wait: with Shoji quit, set an agent thread's `lastActive` in `threads.json` to `python3 -c 'import time; print(time.time() - 978307200 - 3 * 86400 - 3600)'`; reopened, its resume waits at the prompt, survives a `git pull`, and Return wakes it. With `+ 600` instead of `- 3600` and the thread unfocused, its running agent stops within 25 minutes. Settings › Shoji › Agents turns it off
+- [ ] Sleeping agents without the wait: with Shoji quit, set an agent thread's `lastActive` in `threads.json` to `python3 -c 'import time; print(time.time() - 978307200 - 3 * 86400 - 3600)'`; reopened, its resume waits at the prompt, survives a `git pull`, and Return wakes it. With `+ 600` instead of `- 3600` and the thread unfocused, its running agent stops within 25 minutes. Settings › Shoji › Agents takes days on Return, Tab, the arrows or closing the window; 0 is never, and an old off carried over as 0
 - [ ] Restart in your own pane (after `exit`) takes the keyboard without a click; a dead shell's card loses its count badge; a Hub card's branch follows a `git switch` in its thread
 - [ ] ⌘Q's busy list; a screenshot dragged from Finder onto Claude Code
 
@@ -80,7 +80,7 @@ A calm command center for the terminals the user already runs all day. Claude Co
 ### Rules
 - **Threads are shells:** the card reflects whatever runs; bars and marks have no fixed meaning.
 - **Other panes never change behind your back:** a click fills an empty pane or replaces yours; splits, drops and the pane dropdown give exact control.
-- **You stop processes yourself:** ⌃C, or Close Thread (which asks); Restart only for a shell that has ended. The one exception: an agent unused for 3 days is put to sleep (Settings › Shoji).
+- **You stop processes yourself:** ⌃C, or Close Thread (which asks); Restart only for a shell that has ended. The one exception: an agent unused for 3 days (a setting) is put to sleep.
 - **Quiet chrome:** glass on surfaces, never on small controls; pane controls on hover; the lantern, stones and bamboo are the only custom glyphs, the bonsai only where no status is.
 - **Menus hold actions and what you switch often; set-once options live in Settings** (⌘,), the one settings window, which the dog's process shows (tabs Shoji, Dogbar and Connections) and which writes Shoji's options to Shoji's defaults, posting each change so a running Shoji applies it at once.
 - **Git branch from `.git/HEAD`,** never a `git` process in Shoji.
@@ -120,7 +120,7 @@ A calm command center for the terminals the user already runs all day. Claude Co
 - Menus: **Threads** (unmarked cards ⌘1–9, then moon cards ⌥⌘1–9 in their own section, ⌘J, ⌃Tab, Open in VS Code ⌥⇧⌘E / Zed ⇧⌘E), **Panes** (focus, split, close, maximize, layouts), **View** (Hub ⇧⌘H, Interface Size, text sizes). Shoji's options and the container hooks to copy are in Settings › Shoji. No submenus; titles come from the `Shortcut` catalog, which also feeds the ⌘/ sheet.
 - **Sizes:** ⌘+ / ⌘− / ⌘0 step the terminal text (50–200%); View › Interface Size scales the chrome (85–130%); ⌥⌘+ / ⌥⌘− / ⌥⌘0 keep one thread levels apart from the rest.
 - **Reaching you:** Hachi's corner and count, the Dock badge, and macOS notifications while Shoji's window is out of sight (another Space, minimized or covered). All count the same threads; Settings › Shoji › Notify me when Shoji is away turns notifications off.
-- **Sleeping agents** (Settings › Shoji, on): an agent thread with a session to resume and no typing, focus or hook for 3 days by the clock (a weekend stays under it) is relaunched like after a quit, its resume waiting at the prompt for Return; scrollback goes, the resume reprints the chat. Status doesn't matter (an Esc-interrupted Claude stays Working). It stays asleep through relaunches and other commands until its resume runs or an agent turn starts. Checked at launch, before any thread starts, then every 15 minutes.
+- **Sleeping agents** (Settings › Shoji, after 3 days unless changed; 0 is never): an agent thread with a session to resume and no typing, focus or hook for that many days by the clock (a weekend stays under three) is relaunched like after a quit, its resume waiting at the prompt for Return; scrollback goes, the resume reprints the chat. Status doesn't matter (an Esc-interrupted Claude stays Working). It stays asleep through relaunches and other commands until its resume runs or an agent turn starts. Checked at launch, before any thread starts, then every 15 minutes.
 - ⌘Q asks only when something is busy (working, needs you, running a command, or the quick terminal running one), naming it.
 
 ### Hub

@@ -76,7 +76,7 @@ struct TerminalSessionsTests {
     }
 
     @Test func aForgottenAgentIsRelaunchedWithItsResumeAtThePrompt() throws {
-        let agent = ShojiThread(folder: "/tmp", resumeId: "s1", resumeAgent: .claude, lastActive: .now - 3 * ThreadStore.sleepAfter)
+        let agent = ShojiThread(folder: "/tmp", resumeId: "s1", resumeAgent: .claude, lastActive: .now - 9 * 86400)
         let store = ThreadStore(threads: [agent])
         var zsh = context
         zsh.zsh = LaunchContext.Zsh(dotDir: "/support/zsh", script: "/shoji.zsh")
@@ -226,6 +226,19 @@ struct TerminalSessionsTests {
         #expect(ShojiOptions.markdownApp(in: defaults) == ShojiOptions.mdv)
         defaults.set("", forKey: ShojiOptions.markdownApp)
         #expect(ShojiOptions.markdownApp(in: defaults) == "")
+    }
+
+    @Test func theOldSleepSwitchCarriesOver() throws {
+        let suite = "sleep-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        #expect(ShojiOptions.sleepAfterDays(in: defaults) == 3)
+        defaults.set(false, forKey: "sleepsIdleAgents")
+        #expect(ShojiOptions.sleepAfterDays(in: defaults) == 0)
+        for (set, days) in [(1, 1), (14, 14), (-2, 0), (9999, 365)] {
+            defaults.set(set, forKey: ShojiOptions.sleepAfterDays)
+            #expect(ShojiOptions.sleepAfterDays(in: defaults) == days)
+        }
     }
 
     @Test func agentsInAContainerReportThroughTheirTerminal() throws {

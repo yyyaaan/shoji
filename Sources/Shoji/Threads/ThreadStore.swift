@@ -71,10 +71,9 @@ final class ThreadStore {
     var showsCardNumbers = false
     /// An unseen finished turn wants you too, not just its quiet tick.
     var hachiOnFinish = true
-    /// Agents unused for `sleepAfter` are put to sleep (Settings › Shoji).
-    var sleepsIdleAgents = true
-    /// Three days, so a weekend away doesn't put everything to sleep.
-    static let sleepAfter: TimeInterval = 3 * 24 * 60 * 60
+    /// Agents unused for this many days are put to sleep, never with 0 (Settings › Shoji).
+    var sleepAfterDays = 3
+    var sleepAfter: TimeInterval { TimeInterval(sleepAfterDays) * 24 * 60 * 60 }
     /// `lastActive` moves in steps, so typing doesn't rewrite `threads.json` and redraw the cards per key.
     static let activeStep: TimeInterval = 10 * 60
     /// False while another app is in front, when even the focused pane is out of sight.
@@ -213,14 +212,14 @@ final class ThreadStore {
     /// at the prompt. Returns those whose agent runs now, for `TerminalSessions` to stop by relaunching the thread.
     @discardableResult
     func putForgottenAgentsToSleep(at now: Date = .now) -> [UUID] {
-        guard sleepsIdleAgents else { return [] }
+        guard sleepAfterDays > 0 else { return [] }
         var running: [UUID] = []
         for index in threads.indices {
             let thread = threads[index]
             let activity = activity(for: thread.id)
             // Not by status: Claude sends no hook when interrupted, so a forgotten one can read Working.
             guard thread.resumeId != nil, thread.isAsleep != true,
-                  let lastActive = thread.lastActive, now.timeIntervalSince(lastActive) >= Self.sleepAfter
+                  let lastActive = thread.lastActive, now.timeIntervalSince(lastActive) >= sleepAfter
             else { continue }
             threads[index].isAsleep = true
             if activity.agent != nil, activity.isAlive { running.append(thread.id) }

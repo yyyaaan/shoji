@@ -26,7 +26,7 @@ struct ShojiApp: App {
             let saved = ThreadFile.load(from: fileURL)
             store = ThreadStore(threads: saved?.threads ?? [], layout: saved?.layout ?? PaneLayout(), fileURL: fileURL)
             store.hachiOnFinish = UserDefaults.standard.object(forKey: ShojiOptions.hachiOnFinish) as? Bool ?? true
-            store.sleepsIdleAgents = UserDefaults.standard.object(forKey: ShojiOptions.sleepsIdleAgents) as? Bool ?? true
+            store.sleepAfterDays = ShojiOptions.sleepAfterDays(in: .standard)
             // Before the first launches, so an agent forgotten across a relaunch isn't resumed only to be stopped.
             store.putForgottenAgentsToSleep()
         }

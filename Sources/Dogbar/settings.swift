@@ -28,7 +28,7 @@ final class SettingsModel: ObservableObject {
     @Published var hachiOnFinish = true { didSet { setShoji(ShojiOptions.hachiOnFinish, hachiOnFinish) } }
     @Published var notifyWhenAway = true { didSet { setShoji(ShojiOptions.notifyWhenAway, notifyWhenAway) } }
     @Published var markdownApp = "" { didSet { setShoji(ShojiOptions.markdownApp, markdownApp) } }
-    @Published var sleepsIdleAgents = true { didSet { setShoji(ShojiOptions.sleepsIdleAgents, sleepsIdleAgents) } }
+    @Published var sleepAfterDays = 3 { didSet { setShoji(ShojiOptions.sleepAfterDays, sleepAfterDays) } }
     @Published var hachiCommand = "" { didSet { setShoji(ShojiOptions.hachiCommand, hachiCommand.trimmingCharacters(in: .whitespaces)) } }
     @Published private(set) var markdownReaderFound = false
     @Published private(set) var notificationsDenied = false
@@ -65,7 +65,7 @@ final class SettingsModel: ObservableObject {
         hachiOnFinish = shojiOption(ShojiOptions.hachiOnFinish)
         notifyWhenAway = shojiOption(ShojiOptions.notifyWhenAway)
         markdownApp = ShojiOptions.markdownApp(in: shoji)
-        sleepsIdleAgents = shojiOption(ShojiOptions.sleepsIdleAgents)
+        sleepAfterDays = ShojiOptions.sleepAfterDays(in: shoji)
         hachiCommand = shoji?.string(forKey: ShojiOptions.hachiCommand) ?? ""
         markdownReaderFound = shoji?.bool(forKey: ShojiOptions.markdownReaderFound) ?? false
         notificationsDenied = shoji?.bool(forKey: ShojiOptions.notificationsDenied) ?? false
@@ -189,11 +189,19 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Toggle("Put unused agents to sleep after 3 days", isOn: $m.sleepsIdleAgents)
+                LabeledContent("Put unused agents to sleep after") {
+                    // Applied on Return or leaving the field, so typing 10 never passes through 1.
+                    TextField("Days", value: Binding(get: { m.sleepAfterDays }, set: { m.sleepAfterDays = ShojiOptions.clampedSleepDays($0) }), format: .number)
+                        .labelsHidden()
+                        .frame(width: 44)
+                    Text(m.sleepAfterDays == 0 ? "days (never)" : m.sleepAfterDays == 1 ? "day" : "days")
+                    Stepper("Days", value: $m.sleepAfterDays, in: ShojiOptions.sleepDaysRange)
+                        .labelsHidden()
+                }
             } header: {
                 Text("Agents")
             } footer: {
-                Text("A Claude Code or Codex thread you haven't typed into, opened or heard from in 3 days is stopped, its resume left at the prompt: press Return to wake it.")
+                Text("A Claude Code or Codex thread you haven't typed into, opened or heard from in that many days is stopped, its resume left at the prompt: press Return to wake it. 0 means never.")
                     .foregroundStyle(.secondary)
             }
             Section {
