@@ -50,12 +50,15 @@ enum CalendarClick: String, CaseIterable {
 
     static func open() {
         switch current {
-        case .app where InstalledApp.launch(setting("calendarApp")): return
+        case .calendar: openCalendarApp()
+        case .app: InstalledApp.launch(setting("calendarApp")) { openCalendarApp() }
         case .web:
-            guard let url = webAddress(setting("calendarAddress")) else { break }
-            return InstalledApp.open(url, in: setting("calendarBrowser"))
-        default: break
+            guard let url = webAddress(setting("calendarAddress")) else { return openCalendarApp() }
+            InstalledApp.open(url, in: setting("calendarBrowser"))
         }
+    }
+
+    private static func openCalendarApp() {
         NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app"))
     }
 }

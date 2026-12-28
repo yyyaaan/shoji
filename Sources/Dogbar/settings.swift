@@ -28,7 +28,11 @@ final class SettingsModel: ObservableObject {
     @Published var hachiOnFinish = true { didSet { setShoji(ShojiOptions.hachiOnFinish, hachiOnFinish) } }
     @Published var notifyWhenAway = true { didSet { setShoji(ShojiOptions.notifyWhenAway, notifyWhenAway) } }
     @Published var markdownApp = "" { didSet { setShoji(ShojiOptions.markdownApp, markdownApp) } }
-    @Published var sleepAfterDays = 3 { didSet { setShoji(ShojiOptions.sleepAfterDays, sleepAfterDays) } }
+    /// As typed or stepped, applied after a pause: on the way to 10 or up from 0, a passing 1 could put agents to sleep.
+    @Published var sleepDaysText = "" { didSet { if !loading, sleepDaysText != oldValue { scheduleSleepDays() } } }
+    private var pendingSleepDays: Task<Void, Never>?
+    @Published private(set) var markdownApps: [InstalledApp] = []
+    @Published private(set) var browsers: [InstalledApp] = []
     @Published var hachiCommand = "" { didSet { setShoji(ShojiOptions.hachiCommand, hachiCommand.trimmingCharacters(in: .whitespaces)) } }
     @Published private(set) var markdownReaderFound = false
     @Published private(set) var notificationsDenied = false
@@ -48,7 +52,10 @@ final class SettingsModel: ObservableObject {
     }
 
     func reload() {
+        finishSleepDays()
         loading = true
+        markdownApps = InstalledApp.openingMarkdown()
+        browsers = InstalledApp.browsers()
         owners = (UserDefaults.standard.stringArray(forKey: "githubOwners") ?? []).joined(separator: ", ")
         team = setting("githubTeam")
         primaryRepo = setting("primaryRepo")
@@ -65,7 +72,7 @@ final class SettingsModel: ObservableObject {
         hachiOnFinish = shojiOption(ShojiOptions.hachiOnFinish)
         notifyWhenAway = shojiOption(ShojiOptions.notifyWhenAway)
         markdownApp = ShojiOptions.markdownApp(in: shoji)
-        sleepAfterDays = ShojiOptions.sleepAfterDays(in: shoji)
+        sleepDaysText = String(ShojiOptions.sleepAfterDays(in: shoji))
         hachiCommand = shoji?.string(forKey: ShojiOptions.hachiCommand) ?? ""
         markdownReaderFound = shoji?.bool(forKey: ShojiOptions.markdownReaderFound) ?? false
         notificationsDenied = shoji?.bool(forKey: ShojiOptions.notificationsDenied) ?? false
@@ -94,6 +101,39 @@ final class SettingsModel: ObservableObject {
                 self?.onApply()
             }
         }
+    }
+
+    /// Nil while the field holds no number.
+    var sleepDays: Int? { Int(sleepDaysText.trimmingCharacters(in: .whitespaces)).map(ShojiOptions.clampedSleepDays) }
+
+    func stepSleepDays(_ step: Int) {
+        sleepDaysText = String(ShojiOptions.clampedSleepDays((sleepDays ?? ShojiOptions.sleepAfterDays(in: shoji)) + step))
+    }
+
+    private func scheduleSleepDays() {
+        pendingSleepDays?.cancel()
+        pendingSleepDays = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { self?.applySleepDays() }
+        }
+    }
+
+    private func applySleepDays() {
+        pendingSleepDays = nil
+        if let sleepDays { setShoji(ShojiOptions.sleepAfterDays, sleepDays) }
+    }
+
+    /// Leaving the window doesn't wait for the pause, and shows the number that counts when the field holds none or too many.
+    func finishSleepDays() {
+        if let pending = pendingSleepDays {
+            pending.cancel()
+            applySleepDays()
+        }
+        let days = String(sleepDays ?? ShojiOptions.sleepAfterDays(in: shoji))
+        guard sleepDaysText != days else { return }
+        loading = true
+        sleepDaysText = days
+        loading = false
     }
 
     /// Written for a Shoji that isn't running, and posted for one that is.
@@ -190,12 +230,12 @@ struct SettingsView: View {
             }
             Section {
                 LabeledContent("Put unused agents to sleep after") {
-                    // Applied on Return or leaving the field, so typing 10 never passes through 1.
-                    TextField("Days", value: Binding(get: { m.sleepAfterDays }, set: { m.sleepAfterDays = ShojiOptions.clampedSleepDays($0) }), format: .number)
+                    TextField("Days", text: $m.sleepDaysText)
+                        .multilineTextAlignment(.trailing)
                         .labelsHidden()
                         .frame(width: 44)
-                    Text(m.sleepAfterDays == 0 ? "days (never)" : m.sleepAfterDays == 1 ? "day" : "days")
-                    Stepper("Days", value: $m.sleepAfterDays, in: ShojiOptions.sleepDaysRange)
+                    Text(m.sleepDays == 0 ? "days (never)" : m.sleepDays == 1 ? "day" : "days")
+                    Stepper("Days", onIncrement: { m.stepSleepDays(1) }, onDecrement: { m.stepSleepDays(-1) })
                         .labelsHidden()
                 }
             } header: {
@@ -211,7 +251,7 @@ struct SettingsView: View {
                         Text(m.markdownReaderFound ? "mdv, in a floating window" : "mdv (not found)").tag(ShojiOptions.mdv)
                     }
                     Divider()
-                    apps(InstalledApp.markdown, chosen: m.markdownApp == ShojiOptions.mdv ? "" : m.markdownApp)
+                    apps(m.markdownApps, chosen: m.markdownApp == ShojiOptions.mdv ? "" : m.markdownApp)
                 }
             } header: {
                 Text("Markdown")
@@ -313,7 +353,7 @@ struct SettingsView: View {
                     Picker("Browser", selection: $m.calendarBrowser) {
                         Text("Default browser").tag("")
                         Divider()
-                        apps(InstalledApp.browsers, chosen: m.calendarBrowser)
+                        apps(m.browsers, chosen: m.calendarBrowser)
                     }
                 }
             } header: {
