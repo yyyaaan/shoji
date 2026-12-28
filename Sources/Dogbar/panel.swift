@@ -634,7 +634,7 @@ struct PanelView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             guard s.calendarAllowed else { return s.openSettings(.connections) }
-            NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app"))
+            CalendarClick.open()
             s.dismiss()
         }
         .help(m?.title ?? (s.calendarAllowed ? "Calendar" : "Allow calendar access in Settings"))

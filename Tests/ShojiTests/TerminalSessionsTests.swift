@@ -76,7 +76,7 @@ struct TerminalSessionsTests {
     }
 
     @Test func aForgottenAgentIsRelaunchedWithItsResumeAtThePrompt() throws {
-        let agent = ShojiThread(folder: "/tmp", resumeId: "s1", resumeAgent: .claude, lastActive: .now - 3 * ThreadStore.sleepAfter)
+        let agent = ShojiThread(folder: "/tmp", resumeId: "s1", resumeAgent: .claude, lastActive: .now - 9 * 86400)
         let store = ThreadStore(threads: [agent])
         var zsh = context
         zsh.zsh = LaunchContext.Zsh(dotDir: "/support/zsh", script: "/shoji.zsh")
@@ -202,6 +202,43 @@ struct TerminalSessionsTests {
         #expect(TerminalSessions.markdownPath(for: "main.swift", in: dir) == nil)
         #expect(TerminalSessions.markdownPath(for: "README.md", in: dir) == nil)
         #expect(TerminalSessions.markdownPath(for: "https://example.com/a.md", in: dir) == nil)
+
+        // Every choice gets the resolved path; mdv falls back to the default app when it isn't found.
+        let (sessions, _) = makeSessions(ThreadStore(threads: []))
+        var opened: [String] = []
+        sessions.openFile = { opened.append("\($1)|\($0.path(percentEncoded: false))") }
+        #expect(sessions.openMarkdown("./PLAN.md:12", in: dir, with: "com.example.app"))
+        #expect(sessions.openMarkdown("PLAN.md", in: dir, with: ""))
+        #expect(sessions.openMarkdown("PLAN.md", in: dir, with: ShojiOptions.mdv))
+        #expect(opened == ["com.example.app|\(plan)", "|\(plan)", "|\(plan)"])
+        #expect(!sessions.openMarkdown("main.swift", in: dir, with: ""))
+        sessions.markdownReaderFound = true
+        #expect(sessions.openMarkdown("PLAN.md", in: dir, with: ShojiOptions.mdv))
+        #expect(opened.count == 3 && sessions.popup?.reader?.file == "PLAN.md")
+    }
+
+    @Test func theOldMdvSwitchCarriesOver() throws {
+        let suite = "md-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        #expect(ShojiOptions.markdownApp(in: defaults) == "")
+        defaults.set(true, forKey: "readsMarkdownWithMdv")
+        #expect(ShojiOptions.markdownApp(in: defaults) == ShojiOptions.mdv)
+        defaults.set("", forKey: ShojiOptions.markdownApp)
+        #expect(ShojiOptions.markdownApp(in: defaults) == "")
+    }
+
+    @Test func theOldSleepSwitchCarriesOver() throws {
+        let suite = "sleep-\(UUID())"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        #expect(ShojiOptions.sleepAfterDays(in: defaults) == 3)
+        defaults.set(false, forKey: "sleepsIdleAgents")
+        #expect(ShojiOptions.sleepAfterDays(in: defaults) == 0)
+        for (set, days) in [(1, 1), (14, 14), (-2, 0), (9999, 365)] {
+            defaults.set(set, forKey: ShojiOptions.sleepAfterDays)
+            #expect(ShojiOptions.sleepAfterDays(in: defaults) == days)
+        }
     }
 
     @Test func agentsInAContainerReportThroughTheirTerminal() throws {

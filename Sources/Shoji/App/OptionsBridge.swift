@@ -11,19 +11,21 @@ enum OptionsBridge {
         UserDefaults.standard.set(ContainerHooks.codexConfig, forKey: ShojiOptions.codexContainerHooks)
         DistributedNotificationCenter.default().addObserver(forName: ShojiOptions.changed, object: shojiID, queue: .main) { note in
             let values = (note.userInfo ?? [:]).reduce(into: [String: Bool]()) { if let key = $1.key as? String { $0[key] = $1.value as? Bool } }
-            let hachiCommand = note.userInfo?[ShojiOptions.hachiCommand] as? String
+            let texts = [ShojiOptions.hachiCommand, ShojiOptions.markdownApp].reduce(into: [String: String]()) { $0[$1] = note.userInfo?[$1] as? String }
+            let asksState = note.userInfo?.isEmpty != false
+            let sleepDays = note.userInfo?[ShojiOptions.sleepAfterDays] as? Int
             MainActor.assumeIsolated {
-                if let hachiCommand { return UserDefaults.standard.set(hachiCommand, forKey: ShojiOptions.hachiCommand) }
+                if let sleepDays {
+                    store.sleepAfterDays = ShojiOptions.clampedSleepDays(sleepDays)
+                    UserDefaults.standard.set(store.sleepAfterDays, forKey: ShojiOptions.sleepAfterDays)
+                }
+                for (key, text) in texts { UserDefaults.standard.set(text, forKey: key) }
                 // No values: Settings came forward and asks for a fresh state (a no undone in System Settings).
-                if values.isEmpty { notifier?.refreshPermission() }
+                if asksState { notifier?.refreshPermission() }
                 for (key, value) in values {
                     switch key {
                     case ShojiOptions.hachiOnFinish: store.hachiOnFinish = value
                     case ShojiOptions.notifyWhenAway: notifier?.setOn(value)
-                    case ShojiOptions.readsMarkdown: UserDefaults.standard.set(value, forKey: key)
-                    case ShojiOptions.sleepsIdleAgents:
-                        store.sleepsIdleAgents = value
-                        UserDefaults.standard.set(value, forKey: key)
                     default: break
                     }
                 }

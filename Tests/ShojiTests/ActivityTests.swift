@@ -78,10 +78,11 @@ struct ActivityTests {
         #expect(store.thread(first.id)?.resumeId == "c1" && store.thread(first.id)?.resumeAgent == .codex)
     }
 
-    @Test func agentsUnusedForThreeDaysGoToSleep() {
+    @Test func agentsUnusedForTheSetDaysGoToSleep() {
         let store = makeStore()
         // Steps of half the wait.
-        let half = ThreadStore.sleepAfter / 2
+        let half = store.sleepAfter / 2
+        #expect(store.sleepAfter == 3 * 86400)
         store.send(.launched, to: first.id, at: start)
         store.send(.commandStarted("claude"), to: first.id, at: start + 1)
         store.send(.working(sessionId: "s1"), to: first.id, at: start + 2)
@@ -115,10 +116,15 @@ struct ActivityTests {
         #expect(store.putForgottenAgentsToSleep(at: start + 6 * half) == [])
         #expect(store.putForgottenAgentsToSleep(at: start + 7 * half) == [first.id])
 
-        // The option off keeps them up.
+        // More days wait longer, and 0 keeps them up.
         store.send(.commandStarted("claude --resume s1"), to: first.id, at: start + 8 * half)
-        store.sleepsIdleAgents = false
+        store.send(.working(sessionId: "s1"), to: first.id, at: start + 8 * half)
+        store.sleepAfterDays = 6
         #expect(store.putForgottenAgentsToSleep(at: start + 11 * half) == [])
+        store.sleepAfterDays = 0
+        #expect(store.putForgottenAgentsToSleep(at: start + 99 * half) == [])
+        store.sleepAfterDays = 6
+        #expect(store.putForgottenAgentsToSleep(at: start + 12 * half) == [first.id])
     }
 
     @Test func commandsRunAndFinish() {
