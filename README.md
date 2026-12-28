@@ -141,7 +141,7 @@ The Xcode project is generated from `project.yml` and not committed. `-skipPacka
 
 ## Roadmap
 
-v0.12 brings Dogbar into Shoji. What's next lives in [PLAN.md](PLAN.md#tasks).
+What's next lives in [PLAN.md](PLAN.md#tasks).
 
 ## About the name
 

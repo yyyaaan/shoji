@@ -10,8 +10,10 @@ final class TerminalSessions {
     private(set) var backends: [UUID: any TerminalBackend] = [:]
     /// The ⌘K quick terminal, or mdv reading a file, while it's open.
     private(set) var popup: Popup?
-    /// `mdv` is on the login shell's PATH (Settings › Shoji › Read Markdown with mdv).
+    /// `mdv` is on the login shell's PATH (Settings › Shoji › Open .md links in).
     var markdownReaderFound = false
+    /// Opens a file in the app with that bundle ID, or the default app; tests replace it.
+    @ObservationIgnored var openFile: (URL, String) -> Void = InstalledApp.open
     /// The global text level (⌘+ / ⌘−); threads offset from it.
     @ObservationIgnored var textZoom = 1.0 {
         didSet { applyTextSizes() }
@@ -83,7 +85,7 @@ final class TerminalSessions {
         }
         backend.onOpenLink = { [weak self] link in
             guard let self, let folder = self.store.thread(id)?.folder else { return false }
-            return self.readMarkdown(link, in: folder)
+            return self.openMarkdown(link, in: folder)
         }
     }
 
@@ -135,12 +137,16 @@ final class TerminalSessions {
         return true
     }
 
-    /// ⌘-click on a Markdown file: mdv reads it in the popup's window when Settings › Shoji › Read Markdown with mdv is on.
-    func readMarkdown(_ link: String, in folder: String) -> Bool {
-        guard markdownReaderFound, UserDefaults.standard.bool(forKey: ShojiOptions.readsMarkdown),
-              let path = Self.markdownPath(for: link, in: folder)
-        else { return false }
-        openReader(path)
+    /// ⌘-click on a Markdown file: mdv reads it in the popup's window, or the app chosen in Settings › Shoji opens it.
+    func openMarkdown(_ link: String, in folder: String, with app: String = ShojiOptions.markdownApp(in: .standard)) -> Bool {
+        guard let path = Self.markdownPath(for: link, in: folder) else { return false }
+        if app != ShojiOptions.mdv {
+            openFile(URL(filePath: path), app)
+        } else if markdownReaderFound {
+            openReader(path)
+        } else {
+            openFile(URL(filePath: path), "")
+        }
         return true
     }
 
@@ -202,7 +208,7 @@ final class TerminalSessions {
         }
         backend.onOpenLink = { [weak self] link in
             guard let self, let folder = self.popup?.thread.folder else { return false }
-            return self.readMarkdown(link, in: folder)
+            return self.openMarkdown(link, in: folder)
         }
         backend.setFontSize(fontSize(steps: nil))
         popup = Popup(thread: thread, backend: backend)

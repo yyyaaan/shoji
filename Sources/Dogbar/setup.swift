@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 // The user's own setup, from Dogbar's defaults: nothing built in, unset leaves its part empty. Outside main.swift,
 // whose top-level names are main-actor isolated, since fetches read these off the main thread.
@@ -33,6 +33,38 @@ var queries: [(String, String)] {
         ("Team", team.isEmpty ? "" : "\(base) team-review-requested:\(team)"),
         ("Own", "\(base) author:@me"),
     ]
+}
+
+/// What a click on the meeting tile opens; an app or address not filled in yet, or an app since removed, means Calendar.
+enum CalendarClick: String, CaseIterable {
+    case calendar, app, web
+    var name: String {
+        switch self {
+        case .calendar: "Calendar"
+        case .app: "Another app"
+        case .web: "A web address"
+        }
+    }
+
+    static var current: CalendarClick { CalendarClick(rawValue: setting("calendarClick")) ?? .calendar }
+
+    static func open() {
+        switch current {
+        case .app where InstalledApp.launch(setting("calendarApp")): return
+        case .web:
+            guard let url = webAddress(setting("calendarAddress")) else { break }
+            return InstalledApp.open(url, in: setting("calendarBrowser"))
+        default: break
+        }
+        NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Calendar.app"))
+    }
+}
+
+/// `calendar.example.com` as typed works too.
+func webAddress(_ text: String) -> URL? {
+    guard let url = URL(string: text.contains("://") ? text : "https://\(text)"),
+          ["http", "https"].contains(url.scheme?.lowercased()), url.host()?.isEmpty == false else { return nil }
+    return url
 }
 
 /// On unless switched off in Settings.

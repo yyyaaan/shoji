@@ -54,7 +54,7 @@ final class AskHachi {
     private static let recentKey = "askRecent"
     static let listLimit = 6
 
-    init(store: ThreadStore, environment: [String: String], defaults: UserDefaults?, timeout: Duration = .seconds(30)) {
+    init(store: ThreadStore, environment: [String: String], defaults: UserDefaults?, timeout: Duration = .seconds(60)) {
         self.store = store
         self.environment = environment
         self.defaults = defaults

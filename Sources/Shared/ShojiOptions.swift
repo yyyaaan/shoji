@@ -5,7 +5,9 @@ import Foundation
 enum ShojiOptions {
     static let hachiOnFinish = "hachiOnFinish"
     static let notifyWhenAway = "notifyWhenAway"
-    static let readsMarkdown = "readsMarkdownWithMdv"
+    /// What opens a clicked .md link: an app's bundle ID, `mdv`, or empty for the Mac's default app.
+    static let markdownApp = "markdownApp"
+    static let mdv = "mdv"
     static let sleepsIdleAgents = "sleepsIdleAgents"
     static let markdownReaderFound = "markdownReaderFound"
     static let notificationsDenied = "notificationsDenied"
@@ -14,7 +16,12 @@ enum ShojiOptions {
     static let claudeContainerHooks = "claudeContainerHooks"
     static let codexContainerHooks = "codexContainerHooks"
 
-    static let defaults: [String: Bool] = [hachiOnFinish: true, notifyWhenAway: true, readsMarkdown: false, sleepsIdleAgents: true]
+    static let defaults: [String: Bool] = [hachiOnFinish: true, notifyWhenAway: true, sleepsIdleAgents: true]
+
+    /// Until chosen, what the on/off option before it (`readsMarkdownWithMdv`) said.
+    static func markdownApp(in defaults: UserDefaults?) -> String {
+        defaults?.string(forKey: markdownApp) ?? (defaults?.bool(forKey: "readsMarkdownWithMdv") == true ? mdv : "")
+    }
 
     /// Dog to Shoji: `userInfo` holds the changed options, or nothing to ask for `published`; the object is Shoji's bundle ID.
     static let changed = Notification.Name("fi.yan.shoji.optionsChanged")

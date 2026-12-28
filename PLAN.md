@@ -4,9 +4,8 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 
 ## Status
 
-- **Released:** v0.14.0 (#18): sleeping agents (3 days unused); `cd x; claude` moves the card at once; a Codex alias resumes as Codex; Hachi's head on Dogbar's Shoji button; a held ⌘W closes one thing.
-- **Merged, unreleased:** ⌃⌥T translates the clipboard into English in the dog's panel (#19; docs/dogbar.md › Translate).
-- **In progress (`ask-box`, v0.15.0):** Ask Hachi (⌘L, one command set in Settings) and a review queue that keeps a PR until it's approved; merging publishes v0.15.0 and its DMG, Translate included; then the checks under Now.
+- **Released:** v0.15.0.
+- **In progress (`open-with`, v0.16.0):** the user picks what a click on the meeting tile and on a .md link opens; Ask Hachi waits 1 minute. Merging publishes it; then the checks under Now.
 - **Blockers:** none.
 
 ## Tasks
@@ -14,40 +13,51 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 Priorities follow the user's wishes. Keep items one line, small enough for one PR.
 
 ### Now (the user's checks)
-- [ ] Review queue: a comment-only review leaves a PR in Me with the amber collar, Request changes too; approving it, or a teammate approving, takes it off
-- [ ] Ask Hachi by hand: Settings › Shoji › Ask Hachi, set the command; ⌘L, type an ask, Return: the thing opens, the reply shows and the box closes by itself; an ask with no match stays open to be changed; Esc stops a slow one, again closes; ↑ lists recent asks; ⇧Return adds a line; a click on a pane closes it, unsent text is there the next time
-- [ ] With no command set, ⌘L offers Settings…; the command typed there works on returning to the box
-- [ ] ⌃⌥T on copied Finnish, Chinese and English text in a Debug dog (installed dog quit): the panel opens with the translation on top, no clipboard prompt from macOS; ⌘C copies it; ⌃⌥T again closes; ⌃⌥D afterwards shows no translation; Translate using Google adds Google's below; an empty clipboard and a language not downloaded each say so
+
+**Ask Hachi and Translate**
+- [ ] Ask Hachi by hand: with no command set, ⌘L offers Settings…, and the command typed there works on returning; an ask opens its thing, shows the reply and closes by itself; no match stays open to be changed; Esc stops a slow one, again closes; ↑ lists recent asks; ⇧Return adds a line; a click on a pane closes it, unsent text kept
+- [ ] Ask Hachi saving instead of opening: the reply shows on exit code 0; saving the front browser tab asks once to let Shoji control the browser, works after Allow, and after Don't Allow the reply says the tab couldn't be read (so far tried only from a terminal)
+- [ ] ⌃⌥T on copied Finnish, Chinese and English text: the translation on top, no clipboard prompt from macOS; ⌘C copies it; ⌃⌥T again closes; ⌃⌥D afterwards shows none; Translate using Google adds Google's below; an empty clipboard and a language not downloaded each say so
+
+**Dogbar and Settings**
+- [ ] Meeting tile (Settings › Dogbar › Click on the next meeting): a web address opens in the browser picked there, whatever Open links in says; another app opens; nothing filled in opens Calendar
+- [ ] Review queue: a comment-only review or Request changes leaves a PR in Me with the amber collar; your approval or a teammate's takes it off
+- [ ] The installed dog: one dog, its editor, browser and countdown choices kept; back after a logout; Shoji's ⌘Q leaves it; its … › Quit quits Shoji (asking when busy) and then itself, and keeps both when that's cancelled, after which Shoji's ⌘Q still leaves the dog; calendar asks once and the countdown shows after that answer
+- [ ] A release DMG: Open Anyway on Shoji lets the nested dog start (its calendar prompt comes from Shoji); updating while an older dog runs replaces it at Shoji's next launch
+- [ ] Footer: Hachi's head on the Shoji button is crisp and sized like its neighbours, in light and dark
+- [ ] Settings tabs: a "not connected" note or the calendar tile opens Connections, the dog's ⌘, and gear Dogbar, Shoji's ⌘, Shoji, also from a full-screen Shoji, with the dog running and with none; each tab fits the window
+- [ ] Connections with your real keychain: GitHub and Linear read Connected, a wrong token Token found with the fetch's error; a part switched off leaves the panel and its keys (M, W); Choose… fills a folder; ⌘V pastes in the fields, and typing there with the panel open stays text; the full panel shows PRs, Linear, worktrees and branches
+- [ ] Notifications after a no: allow Shoji in System Settings, click back into Settings, and the toggle returns (Shoji running, not brought forward)
+- [ ] Memo: the old scratchpad and dogbar memo are both in `memo.md` (a note that seems missing is in `scratchpad.txt`); an edit in the dog's Memo shows in an open ⇧⌘K window, and one in ⇧⌘K the next time the dog opens; the panel's memo takes ⌘V ⌘A ⌘C ⌘X ⌘Z (M, then ↩)
+- [ ] ⌘/ shows your lists and the dog's keys on the right, and fits a Split View tile and the smallest display in use; Edit your lists (or Settings › Dogbar › Your shortcuts) opens `keys.txt`, and an edit shows in the sheet's next opening and the dog's K
+
+**Agents and threads**
 - [ ] `cd ~/x; claude` on one line: the card's folder changes as Claude starts, not when it quits
-- [ ] Codex through an alias (`alias cx=codex`): after a quit and reopen it comes back with `codex resume`, not `claude --resume`
-- [ ] Sleeping agents without the wait: with Shoji quit, set an agent thread's `lastActive` in `threads.json` to `python3 -c 'import time; print(time.time() - 978307200 - 3 * 86400 - 3600)'`; reopened, its resume waits at the prompt, survives a `git pull`, and Return wakes it. With `+ 600` instead of `- 3600` and the thread unfocused, its running agent stops within 25 minutes. Settings › Shoji › Agents fits the tab and turns it off
-- [ ] Dogbar's footer: the Shoji button shows Hachi's head, crisp and sized like its neighbours, in light and dark
-- [ ] Holding ⌘W over the quick terminal or scratchpad closes only that window; held on a thread, it closes only the thread (its empty pane stays until a second press)
-- [ ] Settings › Shoji after a notifications no: allow Shoji in System Settings, click back into Settings, and the toggle returns (Shoji running, not brought forward)
-- [ ] Settings in three tabs: a "not connected" note or the calendar tile opens Connections, the dog's ⌘, and gear open Dogbar, Shoji's ⌘, opens Shoji; each tab fits the window
-- [ ] One memo after the install (quit Shoji first, or restart it right after; a note that seems missing is in `scratchpad.txt`): the first launch joins the old scratchpad and dogbar memo into `memo.md`; an edit in the dog's Memo shows in an open ⇧⌘K window, and one in ⇧⌘K shows the next time the dog opens
-- [ ] ⌘/ shows your lists and the dog's keys on the right; "Edit your lists" (or Settings › Dogbar › Your shortcuts) opens `keys.txt`, and an edit shows in the sheet's next opening and the dog's K
-- [ ] ⌘, from a frontmost, full-screen Shoji brings Settings forward, with the dog running and with none
-- [ ] A wrong token reads "Token found" in Settings with the fetch's error; the panel's memo takes ⌘V ⌘A ⌘C ⌘X ⌘Z (M, then ↩)
-- [ ] A DMG of this branch: Open Anyway on Shoji lets the nested dog start (its calendar prompt comes from Shoji); updating from a DMG while an older dog runs replaces that dog at Shoji's next launch
-- [ ] ⌘/ (now 1180 pt wide) in a Split View tile and on the smallest display in use
-- [ ] Settings › Connections and Dogbar with your real keychain: GitHub and Linear read Connected; switching a part off hides it from the panel and its keys (M, W); Choose… fills a folder; ⌘V pastes in its fields; typing there with the panel still open stays text; the full panel (PRs, Linear, worktrees, branches) looks as it did in dogbar
-- [ ] Dogbar after `scripts/package.sh --install`: one dog, its old choices (editor, browser, countdown) kept; back after a logout; Shoji's ⌘Q leaves it; its … › Quit quits Shoji (asking when busy) and then itself, and keeps both when that's cancelled, after which Shoji's ⌘Q still leaves the dog; calendar asks once and the countdown shows after that answer
-- [ ] Floating windows in Split View (compact, a full-screen tile): ⌘K and ⇧⌘K open inside the tile, can be dragged and resized there, and close cleanly
-- [ ] Floating windows: ⌘K and ⇧⌘K windows look right (glass header, solid body, rounded corners, shadow), drag by the header, resize from the edges, have no window buttons, and open fresh at the default place each time; clicking a pane leaves them open and typing goes to the pane; ⌘K / ⇧⌘K bring them back, then close them; ⌘W closes the one at the keyboard, else the thread; in Split View (compact) they fit
-- [ ] Esc closes the quick terminal at an idle prompt, but reaches vim, fzf's ⌃R, less and Claude Code while they run; Esc during Japanese input cancels the composition only; the Hub's Esc still works with the windows open but not at the keyboard
-- [ ] Scratchpad: smart quotes and dashes stay off, undo works, the text survives a quit, ⌘+ / ⌘− size it
-- [ ] mdv: Settings › Shoji › Read Markdown with mdv, then ⌘-click a `./x.md`, `~/x.md` or absolute .md path in a pane (bare `x.md` isn't a link in SwiftTerm): a short file stays until q or Esc; a long one pages in your pager (`$MDV_PAGER`, `$PAGER`, else less) and quitting it closes the window; images show; the option off opens .md as before; ⌘-clicking one from an open quick terminal swaps it for the reader, which has the keyboard
+- [ ] Codex after a quit and reopen comes back with `codex resume`, also through an alias (`alias cx=codex`)
+- [ ] Sleeping agents without the wait: with Shoji quit, set an agent thread's `lastActive` in `threads.json` to `python3 -c 'import time; print(time.time() - 978307200 - 3 * 86400 - 3600)'`; reopened, its resume waits at the prompt, survives a `git pull`, and Return wakes it. With `+ 600` instead of `- 3600` and the thread unfocused, its running agent stops within 25 minutes. Settings › Shoji › Agents turns it off
 - [ ] Restart in your own pane (after `exit`) takes the keyboard without a click; a dead shell's card loses its count badge; a Hub card's branch follows a `git switch` in its thread
+- [ ] ⌘Q's busy list; a screenshot dragged from Finder onto Claude Code
+
+**Shelf, panes and Hub**
 - [ ] Card groups: Moon / Mountain in a card's menu (shelf and Hub) mark it; ⌘1–9 skip marked cards and ⌥⌘1–9 reach the moon ones; holding ⌘ or ⌥⌘ badges both ("1", "⌥1"), mountain cards none; ⌥⌘ with a number past the last moon card beeps and types nothing into an agent; ⌃⌘1–4 arrange the panes
 - [ ] Cards: the hover peek on full cards; mini cards glowing orange or ivory while Hachi wants them; on busy cards, cut-off text rolling now and then, out of step, and none with Reduce Motion
 - [ ] Empty pane in real use: compact rows, maximized, after ⌘K closes and after a relaunch
 - [ ] Hub cards on real threads: the last lines skip Claude Code's and Codex's input box, footer and spinner, and the reply shows (else tune `Excerpt`)
-- [ ] Accessibility sweep: Interface Size 85–130% at widths near 740 and 1360, compact and ⌘K at 480 pt; VoiceOver, Full Keyboard Access, Increase Contrast, Reduce Transparency, Reduce Motion
-- [ ] Not yet seen: a screenshot dragged from Finder onto Claude Code, Codex resuming after quit and reopen, ⌘Q's busy list
+
+**Floating windows**
+- [ ] ⌘K and ⇧⌘K windows: glass header, solid body, rounded corners, shadow, no window buttons; drag by the header, resize from the edges, open fresh at the default place; clicking a pane leaves them open and typing goes to the pane; ⌘K / ⇧⌘K bring them back, then close them; in Split View (compact, a full-screen tile) they open, move and resize inside the tile and close cleanly
+- [ ] ⌘W closes the floating window at the keyboard, else the thread; held, it closes only that one (a thread's empty pane stays until a second press)
+- [ ] Esc closes the quick terminal at an idle prompt, but reaches vim, fzf's ⌃R, less and Claude Code while they run; Esc during Japanese input cancels the composition only; the Hub's Esc still works with the windows open but not at the keyboard
+- [ ] Scratchpad: smart quotes and dashes stay off, undo works, the text survives a quit, ⌘+ / ⌘− size it
+- [ ] .md links (Settings › Shoji › Open .md links in; an old mdv choice carried over): ⌘-click a `./x.md`, `~/x.md` or absolute .md path in a pane; each of Default app, Edge and mdv opens the right file, a relative path from the thread's folder. In mdv a short file stays until q or Esc; a long one pages and quitting the pager closes the window; images show; ⌘-clicking one from an open quick terminal swaps it for the reader, which has the keyboard
+
+**Sweeps**
+- [ ] Accessibility: Interface Size 85–130% at widths near 740 and 1360, compact and ⌘K at 480 pt; VoiceOver, Full Keyboard Access, Increase Contrast, Reduce Transparency, Reduce Motion
 - [ ] The terminal checklist below, at the next SwiftTerm bump
 
 ### Next
+The user's wishes, recorded as they come.
+- [ ] Ask Hachi: example asks as hints in the empty field, from the user's own command or a setting, never built in (the repo is public)
 - [ ] Retake `docs/images/shoji.png` and `dogbar.png` (`docs/images/README.md`): the dog's footer now has Hachi's head (the Shoji button) where the preferences menu was
 
 ### Later
@@ -105,8 +115,8 @@ A calm command center for the terminals the user already runs all day. Claude Co
 - ⌃Tab / ⌃⇧Tab: recent threads like ⌘Tab; a tap returns to the previous one, holding ⌃ shows the list, Esc cancels.
 - ⌘K or the bamboo: a quick terminal in the focused thread's folder, in its own **floating window** above Shoji's (not other apps'), wide and a little above centre. Drag it by its header, resize it from its edges; it has no window buttons and opens fresh at the default place every time. It stays while you click and type in the panes beneath, so a command can be copied across. ⌘K brings it back to the keyboard, and from there closes it; ⌘W closes it while it has the keyboard; Esc closes it while nothing runs under its shell; so do `exit` and a click on the lit bamboo. A command still running when it closes becomes a thread beside the focused card. When narrow, its hint takes a second line.
 - ⇧⌘K: the **scratchpad**, one plain-text note (no smart quotes or dashes) in the same kind of window, narrower and higher. Esc, ⌘W from it or ⇧⌘K from it close it; its text is saved half a second after typing stops, on close and on quit, to `memo.md`, the dog's Memo too. Shoji watches the file and takes the dog's edits unless it has typing of its own not yet saved.
-- ⌘L: **Ask Hachi**, a Spotlight-like glass field with Hachi beside it. Return runs one command, set in Settings › Shoji (none built in; until then the field offers Settings…), with the text as its last argument, and shows what it prints. Exit code 0 is done, and a reply of one line (160 characters at most) closes by itself after two seconds, a longer one stays to be read; 3 is nothing found and any other a failure, both staying open with the text to change. Esc stops a running command, which also ends after 30 seconds; otherwise Esc, ⌘L, ⌘W or a click elsewhere in Shoji closes the box, keeping unsent text; a click elsewhere while the command runs leaves it, and ⌘L returns to it. ↑ in an empty field lists recent questions. What the command does is the user's business: Shoji opens nothing itself and talks to no model.
-- Settings › Shoji › **Read Markdown with mdv** (off; greyed out unless the login shell finds `mdv` at launch): ⌘-click a `.md` path in a terminal (SwiftTerm only links paths starting with `/`, `~/`, `./` or `../`; relative ones resolve from the thread's folder), and mdv reads it in the quick terminal's window, in place of an open quick terminal (one running something becomes a thread). A short file stays until q or Esc; a long one pages in your pager (`$MDV_PAGER`, `$PAGER`, else less), and quitting it closes the window too. Off, or another kind of file, opens as before.
+- ⌘L: **Ask Hachi**, a Spotlight-like glass field with Hachi beside it. Return runs one command, set in Settings › Shoji (none built in; until then the field offers Settings…), with the text as its last argument, and shows what it prints. Exit code 0 is done, and a reply of one line (160 characters at most) closes by itself after two seconds, a longer one stays to be read; 3 is nothing found and any other a failure, both staying open with the text to change. Esc stops a running command, which also ends after 1 minute; otherwise Esc, ⌘L, ⌘W or a click elsewhere in Shoji closes the box, keeping unsent text; a click elsewhere while the command runs leaves it, and ⌘L returns to it. ↑ in an empty field lists recent questions. What the command does is the user's business: Shoji opens nothing itself and talks to no model.
+- Settings › Shoji › **Open .md links in**: the Mac's default app (the default), any installed app that opens .md, or `mdv` when the login shell finds it at launch. ⌘-click a `.md` path in a terminal (SwiftTerm only links paths starting with `/`, `~/`, `./` or `../`); Shoji resolves relative ones from the thread's folder. mdv reads it in the quick terminal's window, in place of an open quick terminal (one running something becomes a thread). A short file stays until q or Esc; a long one pages in your pager (`$MDV_PAGER`, `$PAGER`, else less), and quitting it closes the window too. An app since removed, or mdv not found, means the default app. Other kinds of file open in their default app.
 - Menus: **Threads** (unmarked cards ⌘1–9, then moon cards ⌥⌘1–9 in their own section, ⌘J, ⌃Tab, Open in VS Code ⌥⇧⌘E / Zed ⇧⌘E), **Panes** (focus, split, close, maximize, layouts), **View** (Hub ⇧⌘H, Interface Size, text sizes). Shoji's options and the container hooks to copy are in Settings › Shoji. No submenus; titles come from the `Shortcut` catalog, which also feeds the ⌘/ sheet.
 - **Sizes:** ⌘+ / ⌘− / ⌘0 step the terminal text (50–200%); View › Interface Size scales the chrome (85–130%); ⌥⌘+ / ⌥⌘− / ⌥⌘0 keep one thread levels apart from the rest.
 - **Reaching you:** Hachi's corner and count, the Dock badge, and macOS notifications while Shoji's window is out of sight (another Space, minimized or covered). All count the same threads; Settings › Shoji › Notify me when Shoji is away turns notifications off.

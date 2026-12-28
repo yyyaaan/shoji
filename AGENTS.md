@@ -44,7 +44,7 @@ Sources/Shoji/
                             EmptyPane (a closed thread's picker), TerminalHost, QuickTerminal (⌘K, also the mdv reader)
   UI/Hachi/                 HachiPortrait, HachiCorner, AskHachi (⌘L: runs the user's command), AskHachiView, AppIcon.icon (spec in docs/design/hachi/README.md)
 Sources/Shared/            compiled into both apps: SharedFiles (memo.md, keys.txt, the support folder), PersonalKeys (the user's shortcut lists),
-                            ShojiOptions (Shoji's options, edited in the dog's Settings)
+                            ShojiOptions (Shoji's options, edited in the dog's Settings), InstalledApp (the apps its pickers offer)
 Sources/Dogbar/            the menu bar dog, its own app target embedded at Contents/Library/LoginItems (docs/dogbar.md):
                             main (data, status item, panel controller), panel, reviews (which PRs still wait for an approval), translate (⌃⌥T: Apple on device, Google on a click), settings (the Settings window: Shoji, Dogbar and Connections tabs), setup (the user's accounts and folders),
                             demo (`--demo` in Debug: invented data for screenshots)

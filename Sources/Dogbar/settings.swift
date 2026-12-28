@@ -1,6 +1,7 @@
 import AppKit
 import EventKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Each field writes straight to Dogbar's defaults, or Shoji's for its options; tokens are only checked for, never read here.
 enum SettingsTab: Hashable { case shoji, dogbar, connections }
@@ -15,6 +16,10 @@ final class SettingsModel: ObservableObject {
     @Published var worktreesFolder = "" { didSet { save("worktreesFolder", worktreesFolder) } }
     @Published var cloneLeft = "" { didSet { saveClones() } }
     @Published var cloneRight = "" { didSet { saveClones() } }
+    @Published var calendarClick = CalendarClick.calendar { didSet { save("calendarClick", calendarClick == .calendar ? "" : calendarClick.rawValue) } }
+    @Published var calendarApp = "" { didSet { save("calendarApp", calendarApp) } }
+    @Published var calendarAddress = "" { didSet { save("calendarAddress", calendarAddress) } }
+    @Published var calendarBrowser = "" { didSet { save("calendarBrowser", calendarBrowser) } }
     @Published private(set) var github = false
     @Published private(set) var linear = false
     @Published private(set) var calendar = EKEventStore.authorizationStatus(for: .event)
@@ -22,9 +27,9 @@ final class SettingsModel: ObservableObject {
     @Published var fetchErrors: (github: String?, linear: String?) = (nil, nil)
     @Published var hachiOnFinish = true { didSet { setShoji(ShojiOptions.hachiOnFinish, hachiOnFinish) } }
     @Published var notifyWhenAway = true { didSet { setShoji(ShojiOptions.notifyWhenAway, notifyWhenAway) } }
-    @Published var readsMarkdown = false { didSet { setShoji(ShojiOptions.readsMarkdown, readsMarkdown) } }
+    @Published var markdownApp = "" { didSet { setShoji(ShojiOptions.markdownApp, markdownApp) } }
     @Published var sleepsIdleAgents = true { didSet { setShoji(ShojiOptions.sleepsIdleAgents, sleepsIdleAgents) } }
-    @Published var hachiCommand = "" { didSet { setHachiCommand() } }
+    @Published var hachiCommand = "" { didSet { setShoji(ShojiOptions.hachiCommand, hachiCommand.trimmingCharacters(in: .whitespaces)) } }
     @Published private(set) var markdownReaderFound = false
     @Published private(set) var notificationsDenied = false
     private let shoji = shojiID.flatMap(UserDefaults.init(suiteName:))
@@ -52,10 +57,14 @@ final class SettingsModel: ObservableObject {
         let clones = UserDefaults.standard.stringArray(forKey: "watchedClones") ?? []
         cloneLeft = clones.first ?? ""
         cloneRight = clones.count > 1 ? clones[1] : ""
+        calendarClick = .current
+        calendarApp = setting("calendarApp")
+        calendarAddress = setting("calendarAddress")
+        calendarBrowser = setting("calendarBrowser")
         if let shojiID { CFPreferencesAppSynchronize(shojiID as CFString) }
         hachiOnFinish = shojiOption(ShojiOptions.hachiOnFinish)
         notifyWhenAway = shojiOption(ShojiOptions.notifyWhenAway)
-        readsMarkdown = shojiOption(ShojiOptions.readsMarkdown)
+        markdownApp = ShojiOptions.markdownApp(in: shoji)
         sleepsIdleAgents = shojiOption(ShojiOptions.sleepsIdleAgents)
         hachiCommand = shoji?.string(forKey: ShojiOptions.hachiCommand) ?? ""
         markdownReaderFound = shoji?.bool(forKey: ShojiOptions.markdownReaderFound) ?? false
@@ -88,17 +97,10 @@ final class SettingsModel: ObservableObject {
     }
 
     /// Written for a Shoji that isn't running, and posted for one that is.
-    private func setShoji(_ key: String, _ value: Bool) {
+    private func setShoji(_ key: String, _ value: Any) {
         guard !loading, let shojiID else { return }
         shoji?.set(value, forKey: key)
         ShojiOptions.post(ShojiOptions.changed, [key: value], shojiID: shojiID)
-    }
-
-    private func setHachiCommand() {
-        guard !loading, let shojiID else { return }
-        let command = hachiCommand.trimmingCharacters(in: .whitespaces)
-        shoji?.set(command, forKey: ShojiOptions.hachiCommand)
-        ShojiOptions.post(ShojiOptions.changed, [ShojiOptions.hachiCommand: command], shojiID: shojiID)
     }
 
     private func shojiOption(_ key: String) -> Bool {
@@ -195,14 +197,20 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
             Section {
-                Toggle("Read Markdown with mdv", isOn: $m.readsMarkdown)
-                    .disabled(!m.markdownReaderFound)
+                Picker("Open .md links in", selection: $m.markdownApp) {
+                    Text("Default app").tag("")
+                    if m.markdownReaderFound || m.markdownApp == ShojiOptions.mdv {
+                        Text(m.markdownReaderFound ? "mdv, in a floating window" : "mdv (not found)").tag(ShojiOptions.mdv)
+                    }
+                    Divider()
+                    apps(InstalledApp.markdown, chosen: m.markdownApp == ShojiOptions.mdv ? "" : m.markdownApp)
+                }
             } header: {
                 Text("Markdown")
             } footer: {
                 Text(m.markdownReaderFound
-                     ? "⌘-click a .md path in a pane to read it in a floating window; off, it opens as before."
-                     : "Needs mdv on your login shell's PATH; Shoji looks for it when it starts.")
+                     ? "⌘-click a .md path in a pane to open it."
+                     : "⌘-click a .md path in a pane to open it. mdv is offered when it's on your login shell's PATH; Shoji looks when it starts.")
                     .foregroundStyle(.secondary)
             }
             Section {
@@ -216,6 +224,14 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+
+    /// With the chosen one even when it isn't in the list, so the picker never shows blank.
+    @ViewBuilder private func apps(_ list: [InstalledApp], chosen: String) -> some View {
+        ForEach(list) { Text($0.name).tag($0.id) }
+        if !chosen.isEmpty, !list.contains(where: { $0.id == chosen }) {
+            Text(InstalledApp(id: chosen)?.name ?? "\(chosen) (not installed)").tag(chosen)
+        }
     }
 
     private func hooksRow(_ agent: String, _ key: String) -> some View {
@@ -271,6 +287,32 @@ struct SettingsView: View {
                 }
                 Picker("Meeting countdown", selection: $s.countdown) {
                     ForEach(Countdown.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
+            }
+            Section {
+                Picker("Open", selection: $m.calendarClick) {
+                    ForEach(CalendarClick.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
+                switch m.calendarClick {
+                case .calendar: EmptyView()
+                case .app:
+                    LabeledContent("App") {
+                        Text(m.calendarApp.isEmpty ? "None chosen" : InstalledApp(id: m.calendarApp)?.name ?? "Not installed")
+                        Button("Choose…") { chooseCalendarApp() }
+                    }
+                case .web:
+                    TextField("Address", text: $m.calendarAddress, prompt: Text("your calendar's web address"))
+                    Picker("Browser", selection: $m.calendarBrowser) {
+                        Text("Default browser").tag("")
+                        Divider()
+                        apps(InstalledApp.browsers, chosen: m.calendarBrowser)
+                    }
+                }
+            } header: {
+                Text("Click on the next meeting")
+            } footer: {
+                if !calendarClickReady {
+                    Text("Opens Calendar until this is filled in.").foregroundStyle(.secondary)
                 }
             }
             Section {
@@ -356,6 +398,21 @@ struct SettingsView: View {
                 }
             }
         }
+    }
+
+    private var calendarClickReady: Bool {
+        switch m.calendarClick {
+        case .calendar: true
+        case .app: InstalledApp(id: m.calendarApp) != nil
+        case .web: webAddress(m.calendarAddress.trimmingCharacters(in: .whitespaces)) != nil
+        }
+    }
+
+    private func chooseCalendarApp() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(filePath: "/Applications")
+        if panel.runModal() == .OK, let app = panel.url.flatMap(InstalledApp.init) { m.calendarApp = app.id }
     }
 
     private func folder(_ title: String, _ path: Binding<String>, prompt: String) -> some View {

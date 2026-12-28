@@ -15,7 +15,7 @@ Click the dog or press **⌃⌥D** anywhere. Control Center style modules, top t
 
 - **Dog tile:** the dog, the last update time, Linear's unread count and assigned work in Linear's own glyphs (in progress, todo, backlog, and snoozed only when there is some). A click opens the Linear inbox. The count is deliberately raw: the goal is an inbox at zero.
 - **Me and Team tiles:** PRs waiting for your approval and for your team's. A PR stays until you or a team member approve it: a comment or Request changes doesn't take it off, a dismissed approval or a new request brings it back, a withdrawn request drops it. An outsider's approval doesn't count, and a PR nobody asked you or the team about stays out. Me holds what was asked of you by name or what you reviewed without approving, Team the rest; without a team only your own approval counts, and what one of your teams was asked stays once you review it. With a team set, another team's request shows only until its first review. A click shows only that group; again brings the rest back.
-- **Meeting tile:** the next meeting within 24 hours (or started under 5 minutes ago), not all-day, cancelled or declined, with the time to go. A click opens Calendar.
+- **Meeting tile:** the next meeting within 24 hours (or started under 5 minutes ago), not all-day, cancelled or declined, with the time to go. A click opens Calendar, or the app or web address set in Settings.
 - **PR list:** Me, Team, then Own, told apart by the chip's icon, never colour. The `Me`, `Team`, `Own` pills are filters (kept while the dog runs, reset at restart). On your own PRs the chip's fill is the review decision: green approved, red changes requested. The primary repo's name is left off its chips. Right-click a PR to ignore it or copy its link; ignored PRs (`~/.config/dogbar/ignore`, one `owner/repo#number` per line) stop counting and an `n ignored` menu restores them. Past 9 rows the list scrolls.
 - **Branches:** one quiet line with what the two watched clones have checked out, `main` dimmer so a forgotten feature branch stands out, and `↑2 ↓6` against the upstream as of the clone's last fetch (the dog never fetches).
 - **Worktrees:** every `<repo>/<branch>` under the worktrees folder, newest first; Linear branch names (`eng-1234-fix-late-upload`) show their issue number and a readable title. A click opens it in Zed, a Zed thread (`zed <dir>`, following Zed's `cli_default_open_behavior`) or VS Code.
@@ -41,7 +41,7 @@ From 20 minutes before a meeting a small countdown leads the dog in the menu bar
 
 ## Settings
 
-**⌘,** in the panel or in Shoji, or Settings in the footer's `…`. One window, Shoji Settings, with three tabs: **Shoji** (Hachi on finishes, notifications, Ask Hachi's command, sleeping agents, mdv, the container hooks to copy; see `ShojiOptions`), **Dogbar** and **Connections** (below). Shoji's ⌘, opens Shoji, the dog's ⌘, and gear Dogbar, a "not connected" note or the calendar tile Connections, whose empty state is the first-run guide.
+**⌘,** in the panel or in Shoji, or Settings in the footer's `…`. One window, Shoji Settings, with three tabs: **Shoji** (Hachi on finishes, notifications, Ask Hachi's command, sleeping agents, what opens .md links, the container hooks to copy; see `ShojiOptions`), **Dogbar** and **Connections** (below). Shoji's ⌘, opens Shoji, the dog's ⌘, and gear Dogbar, a "not connected" note or the calendar tile Connections, whose empty state is the first-run guide.
 
 **Connections** tab:
 - **GitHub, Linear and Calendar:** GitHub and Linear read Connected, Not connected, or Token found when the last fetch failed (with its error), the last two with the line to store a token, a link to make one, and Check Again. Calendar reads Allowed, Allow… while macOS hasn't asked, or Open System Settings after a no (macOS asks only once).
@@ -50,6 +50,7 @@ From 20 minutes before a meeting a small countdown leads the dog in the menu bar
 **Dogbar** tab:
 - **Show:** each part on or off: GitHub review queue (tiles, list, collar), Linear, meeting and countdown, worktrees, memo, clone branches. A part switched off isn't fetched.
 - **Panel:** links in which browser, worktrees in which editor, the countdown design.
+- **Click on the next meeting:** Calendar, another app, or a web address in a browser of its own, apart from the panel's links. Until it's filled in, or when the app is gone, Calendar opens.
 - **Your shortcuts:** opens `keys.txt` in TextEdit.
 - **Folders:** the worktrees folder and the two watched clones, the setup below.
 
@@ -67,6 +68,9 @@ Your accounts and folders are never in the code. They live in Dogbar's defaults 
 | `watchedClones` | array | clones whose branch shows, first two | no branch line |
 | `showGithub` … `showBranches` | bool | the parts under Show | on |
 | `browser`, `editor`, `countdown` | string | Settings › Dogbar › Panel | system, `zed`, `rotate` |
+| `calendarClick` | string | `app` or `web`: what a click on the meeting tile opens | Calendar |
+| `calendarApp`, `calendarBrowser` | string | bundle IDs for the two | Calendar, the default browser |
+| `calendarAddress` | string | the web address (`https://` may be left out) | Calendar |
 
 ## Tokens
 
