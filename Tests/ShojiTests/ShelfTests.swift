@@ -86,6 +86,41 @@ struct ShelfTests {
         #expect(names() == ["~", "~ 2"])
         store.send(.commandStarted("claude"), to: b)
         #expect(names() == ["~", "~ 2"])
+
+        // With a session to resume, the topic is saved for when the agent isn't running: asleep, relaunched or reopened.
+        store.send(.title("✳ Claude Code"), to: b)
+        store.send(.working(sessionId: "s1"), to: b)
+        store.send(.title("✳ Fix login flow"), to: b)
+        store.send(.launched, to: b)
+        #expect(names() == ["~", "Fix login flow"])
+        // Resumed, the agent names itself first; the saved topic stays until a new one comes, and your rename still wins.
+        store.send(.commandStarted("claude --resume s1"), to: b)
+        store.send(.title("✳ Claude Code"), to: b)
+        store.send(.working(sessionId: "s1"), to: b)
+        #expect(names() == ["~", "Fix login flow"])
+        store.send(.title("✳ Login and logout"), to: b)
+        #expect(store.thread(b)?.topic == "Login and logout")
+        store.rename(b, to: "auth")
+        #expect(names() == ["~", "auth"])
+        store.rename(b, to: "")
+
+        // A topic the agent drops (/clear) leaves the card at once; the next session's goes with the session.
+        store.send(.title("✳ Claude Code"), to: b)
+        #expect(store.thread(b)?.topic == nil && names() == ["~", "~ 2"])
+        store.send(.working(sessionId: "s2"), to: b)
+        store.send(.title("✳ Tidy imports"), to: b)
+        #expect(store.thread(b)?.topic == "Tidy imports")
+        // Resumed and cleared before a topic shows: the next session doesn't inherit the old one.
+        store.send(.launched, to: b)
+        store.send(.commandStarted("claude --resume s2"), to: b)
+        store.send(.working(sessionId: "s2"), to: b)
+        #expect(names() == ["~", "Tidy imports"])
+        store.send(.working(sessionId: "s3"), to: b)
+        #expect(store.thread(b)?.topic == nil)
+        store.send(.title("✳ Sort imports"), to: b)
+        #expect(store.thread(b)?.topic == "Sort imports")
+        store.send(.commandFinished(code: 0), to: b)
+        #expect(store.thread(b)?.topic == nil && names() == ["~", "~ 2"])
     }
 
     @Test func closeAsksOnlyWhenSomethingWouldBeLost() {

@@ -86,6 +86,7 @@ struct ActivityTests {
         store.send(.launched, to: first.id, at: start)
         store.send(.commandStarted("claude"), to: first.id, at: start + 1)
         store.send(.working(sessionId: "s1"), to: first.id, at: start + 2)
+        store.send(.title("Fix login flow"), to: first.id, at: start + 3)
         store.send(.finished, to: first.id, at: start + 60)
         // Keys typed into a pane not at the keyboard are the terminal's own replies; they don't count.
         store.send(.userInput, to: first.id, at: start + half)
@@ -101,13 +102,15 @@ struct ActivityTests {
         // A thread without a session (`second`) never sleeps.
         #expect(store.thread(second.id)?.isAsleep == nil)
 
-        // Other commands first, an agent's included, keep it asleep with its session; Return on the resume wakes it.
+        // Other commands first, an agent's included, keep it asleep with its session and topic; Return on the resume wakes it.
         store.send(.launched, to: first.id, at: start + 3 * half)
         for line in ["git pull", "claude --version"] {
             store.send(.commandStarted(line), to: first.id, at: start + 5 * half)
+            store.send(.title("Another agent's topic"), to: first.id, at: start + 5 * half)
             store.send(.commandFinished(code: 0), to: first.id, at: start + 5 * half)
         }
         #expect(store.thread(first.id)?.isAsleep == true && store.thread(first.id)?.resumeId == "s1")
+        #expect(store.thread(first.id)?.topic == "Fix login flow")
         store.send(.commandStarted("claude --resume s1"), to: first.id, at: start + 5 * half)
         #expect(store.thread(first.id)?.isAsleep == nil)
 
@@ -125,6 +128,12 @@ struct ActivityTests {
         #expect(store.putForgottenAgentsToSleep(at: start + 99 * half) == [])
         store.sleepAfterDays = 6
         #expect(store.putForgottenAgentsToSleep(at: start + 12 * half) == [first.id])
+
+        // Another agent started there instead takes the thread over, without the sleeper's topic.
+        store.send(.launched, to: first.id, at: start + 12 * half)
+        store.send(.commandStarted("codex"), to: first.id, at: start + 12 * half)
+        store.send(.working(sessionId: "c9"), to: first.id, at: start + 12 * half)
+        #expect(store.thread(first.id)?.resumeId == "c9" && store.thread(first.id)?.topic == nil)
     }
 
     @Test func commandsRunAndFinish() {

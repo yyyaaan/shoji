@@ -142,6 +142,7 @@ final class ThreadStore {
             if threads[index].resumeId != nil, threads[index].isAsleep != true {
                 threads[index].resumeId = nil
                 threads[index].resumeAgent = nil
+                threads[index].topic = nil
             }
             activity.agent = nil
             activity.detail = nil
@@ -154,6 +155,8 @@ final class ThreadStore {
             if threads[index].isAsleep != nil { threads[index].isAsleep = nil }
             // Prompt and tool hooks only come from a session with content, so its id is safe to resume.
             if let sessionId, threads[index].resumeId != sessionId || threads[index].resumeAgent != activity.agent {
+                // Another session never inherits the last one's topic; a resume keeps its id.
+                if threads[index].resumeId != sessionId, threads[index].topic != activity.topic { threads[index].topic = activity.topic }
                 threads[index].resumeId = sessionId
                 threads[index].resumeAgent = activity.agent
             }
@@ -177,7 +180,12 @@ final class ThreadStore {
             activity.attention += 1
         case .title(let title):
             // Agents prefix titles with spinner glyphs; keep the words so cards don't redraw per frame.
+            let before = activity.topic
             activity.terminalTitle = String(title.drop { !$0.isLetter && !$0.isNumber })
+            // Only a change counts: a resumed agent names itself before its topic. Asleep, whatever runs isn't the saved session yet.
+            if threads[index].resumeId != nil, threads[index].isAsleep != true, activity.topic != before, threads[index].topic != activity.topic {
+                threads[index].topic = activity.topic
+            }
         case .exited(let code):
             activity.isAlive = false
             activity.agent = nil
@@ -299,11 +307,11 @@ final class ThreadStore {
         arrange(groups)
     }
 
-    /// Your rename, else the agent's topic, else the folder's name. Same-named folders are numbered oldest first, so a `cd` and back changes nothing.
+    /// Your rename, else the agent's topic (the saved one while it isn't running), else the folder's name. Same-named folders are numbered oldest first, so a `cd` and back changes nothing.
     func name(of thread: ShojiThread) -> String {
-        if let title = thread.title { return title }
-        if let topic = activities[thread.id]?.topic { return topic }
-        let twins = threads.filter { $0.title == nil && activities[$0.id]?.topic == nil && $0.folderName == thread.folderName }
+        let topic = { (thread: ShojiThread) in self.activities[thread.id]?.topic ?? thread.topic }
+        if let name = thread.title ?? topic(thread) { return name }
+        let twins = threads.filter { $0.title == nil && topic($0) == nil && $0.folderName == thread.folderName }
         let place = twins.firstIndex { $0.id == thread.id } ?? 0
         return place == 0 ? thread.folderName : "\(thread.folderName) \(place + 1)"
     }
