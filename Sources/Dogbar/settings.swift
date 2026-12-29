@@ -330,12 +330,16 @@ struct SettingsView: View {
                 Picker("Show as", selection: $s.form) {
                     ForEach(DogForm.allCases, id: \.self) { Text($0.name).tag($0) }
                 }
-                if s.form == .island { Toggle("Keep the dog in the menu bar", isOn: $s.dogInBar) }
+                if s.form == .island {
+                    Picker("The dog sits", selection: $s.dogPlace) {
+                        ForEach(DogPlace.allCases, id: \.self) { Text($0.name).tag($0) }
+                    }
+                }
             } footer: {
                 if s.form == .island {
                     Text(!NSScreen.screens.contains { $0.notch != nil } ? "No display here has a notch, so the dropdown stays."
                          : (s.dogInBar ? "The notch stays bare until you click the menu bar dog or press ⌃⌥D"
-                            : "The dog sits beside the notch; click it or press ⌃⌥D")
+                            : "Click the dog or press ⌃⌥D")
                          + ", and ⌃⌥L asks Hachi from anywhere, as Shoji's ⌘L does on this display. A display without a notch keeps the menu bar dog and its dropdown.")
                         .foregroundStyle(.secondary)
                 }

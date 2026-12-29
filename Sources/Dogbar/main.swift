@@ -16,11 +16,17 @@ let iconOpacity: CGFloat = 1.0
 
 struct PR {
     let repo: String, number: Int, title: String, url: String, reviewDecision: String?
+    var additions: Int?, deletions: Int?
     var slug: String { "\(repo)#\(number)" }
     var shortName: String { String(repo.split(separator: "/").last ?? "") }
     var shortTitle: String { title.count > 80 ? String(title.prefix(79)) + "…" : title }
     var chipText: String {
         shortName.lowercased() == primaryRepo ? "\(number)" : "\(shortName) \(number)"
+    }
+    /// "+123 −12", the lines it changes.
+    var sizeText: String? {
+        guard let additions, let deletions else { return nil }
+        return "+\(additions) −\(deletions)"
     }
     var approvalFill: NSColor? {
         switch reviewDecision {
@@ -175,7 +181,7 @@ func fetchPRs(_ completion: @escaping @Sendable ([[PR]]?, String?) -> Void) {
     let involved = """
         viewer { login } \(members)
         involved: search(type: ISSUE, query: \(graphQLString(involvedQuery)), first: 100) {
-          nodes { ... on PullRequest { number title url reviewDecision repository { nameWithOwner } viewerLatestReview { state }
+          nodes { ... on PullRequest { number title url reviewDecision additions deletions repository { nameWithOwner } viewerLatestReview { state }
             latestOpinionatedReviews(first: 20) { nodes { state author { login } onBehalfOf(first: 5) { nodes { combinedSlug } } } }
             timelineItems(last: 50, itemTypes: [REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT]) { nodes { __typename
               ... on ReviewRequestedEvent { requestedReviewer { ... on User { login } ... on Team { combinedSlug } } }
@@ -189,7 +195,7 @@ func fetchPRs(_ completion: @escaping @Sendable ([[PR]]?, String?) -> Void) {
     let body = "query {" + involved + queries.enumerated().filter { !$0.element.1.isEmpty }.map {
         """
         q\($0.offset): search(type: ISSUE, query: \(graphQLString($0.element.1)), first: \(perQueryLimit)) {
-          nodes { ... on PullRequest { number title url reviewDecision repository { nameWithOwner } } }
+          nodes { ... on PullRequest { number title url reviewDecision additions deletions repository { nameWithOwner } } }
         }
         """
     }.joined(separator: " ") + "}"
@@ -235,7 +241,8 @@ private func pullRequest(_ node: [String: Any]) -> PR? {
     guard let number = node["number"] as? Int, let title = node["title"] as? String, let url = node["url"] as? String,
           let repo = (node["repository"] as? [String: Any])?["nameWithOwner"] as? String
     else { return nil }
-    return PR(repo: repo, number: number, title: title, url: url, reviewDecision: node["reviewDecision"] as? String)
+    return PR(repo: repo, number: number, title: title, url: url, reviewDecision: node["reviewDecision"] as? String,
+              additions: node["additions"] as? Int, deletions: node["deletions"] as? Int)
 }
 
 private func involvement(_ node: [String: Any]) -> Involvement? {

@@ -45,7 +45,8 @@ final class Store: ObservableObject {
     @Published var editor = Editor.current { didSet { Editor.current = editor } }
     @Published var countdown = Countdown.current { didSet { Countdown.current = countdown; onChange() } }
     @Published var form = DogForm.current { didSet { DogForm.current = form; formChanged() } }
-    @Published var dogInBar = DogForm.dogInBar { didSet { DogForm.dogInBar = dogInBar; formChanged() } }
+    @Published var dogPlace = DogPlace.current { didSet { DogPlace.current = dogPlace; formChanged() } }
+    var dogInBar: Bool { dogPlace == .menuBar }
     /// The island's; it rests at `.ears`, where it also stays while the dropdown is in use.
     @Published var stage = NorenStage.ears {
         didSet {
@@ -92,11 +93,6 @@ final class Store: ObservableObject {
     var counts: [Int] { visible.map(\.count) }
     var rows: [(group: Int, pr: PR)] {
         visible.enumerated().filter { filter.contains($0.offset) }.flatMap { g in g.element.map { (g.offset, $0) } }
-    }
-    /// Waiting for a review, yours then your team's: the island's Home lists them.
-    static let pendingGroups: Set<Int> = [0, 1]
-    var pending: [(group: Int, pr: PR)] {
-        visible.enumerated().filter { Self.pendingGroups.contains($0.offset) }.flatMap { g in g.element.map { (g.offset, $0) } }
     }
 
     func fetch() {
@@ -307,7 +303,6 @@ struct Chip: View {
 
 struct HoverRow<Content: View>: View {
     var highlighted = false
-    var inset: CGFloat = 5
     let action: () -> Void
     @ViewBuilder let content: () -> Content
     private let hover = State(initialValue: false)
@@ -315,7 +310,7 @@ struct HoverRow<Content: View>: View {
     var body: some View {
         Button(action: action) {
             content()
-                .padding(.horizontal, 8).padding(.vertical, inset)
+                .padding(.horizontal, 8).padding(.vertical, 5)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
                     .fill(hover.wrappedValue || highlighted ? Color.primary.opacity(0.12) : .clear))
@@ -588,12 +583,12 @@ struct PanelView: View {
     }
 
     private var home: some View {
-        let github = Part.github.isOn, calendar = Part.calendar.isOn, queue = github && s.githubConnected
+        let github = Part.github.isOn, calendar = Part.calendar.isOn
         return HStack(alignment: .top, spacing: 10) {
             if Part.linear.isOn { hero.frame(width: 168) }
             if github || calendar {
                 VStack(spacing: 10) {
-                    if queue {
+                    if github && s.githubConnected {
                         HStack(spacing: 10) { ForEach(0..<3, id: \.self) { stat($0) } }
                     } else if github {
                         HoverRow(action: { s.openSettings(.connections) }) { notConnected("GitHub").font(.system(size: 12)) }
@@ -602,48 +597,11 @@ struct PanelView: View {
                     }
                     if calendar { meetingTile }
                 }
-                // Narrow beside the pending PRs, which get the rest.
-                .frame(width: queue ? 256 : nil)
-                if queue { pendingList }
             } else if !Part.linear.isOn {
                 Text("Nothing here is switched on in Settings").font(.system(size: 12)).foregroundStyle(.secondary).padding(8)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// The PRs waiting for a review, in the height the tiles beside it have: what doesn't fit is a last row into Reviews.
-    private var pendingList: some View {
-        let rows = s.pending, rowHeight: CGFloat = 23
-        return GeometryReader { box in
-            let shown = rowsShown(of: rows.count, capacity: Int(box.size.height / rowHeight))
-            VStack(alignment: .leading, spacing: 0) {
-                if let error = s.error {
-                    Label(error, systemImage: "exclamationmark.circle").font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(3).padding(8)
-                } else if rows.isEmpty {
-                    Text("Nothing to review").font(.system(size: 12)).foregroundStyle(.secondary).padding(8)
-                } else {
-                    ForEach(Array(rows.prefix(shown)), id: \.pr.slug) { prRow($0, inset: 4).frame(height: rowHeight) }
-                    if rows.count > shown {
-                        HoverRow(inset: 4, action: {
-                            s.filter = Store.pendingGroups
-                            s.stage = .tray(.reviews)
-                        }) {
-                            HStack(spacing: 7) {
-                                Image(systemName: "ellipsis").font(.system(size: 10, weight: .bold)).frame(width: 22)
-                                Text("\(rows.count - shown) more")
-                            }
-                            .font(.system(size: 12)).foregroundStyle(.tertiary)
-                        }
-                        .frame(height: rowHeight)
-                        .help("All of them, in Reviews (P)")
-                    }
-                }
-            }
-        }
-        // Three rows at least, where the tiles beside it are lower than that.
-        .frame(minHeight: 3 * rowHeight)
-        .module(6)
     }
 
     private var dropdown: some View {
@@ -725,22 +683,20 @@ struct PanelView: View {
 
     private func stat(_ group: Int) -> some View {
         let n = s.counts[group], style = groupStyle[group]
-        // Three in a row on the island's Home, at the same height as the dropdown's two.
-        let disc: CGFloat = tab == nil ? 30 : 22, padding: CGFloat = tab == nil ? 10 : 8
-        return HStack(spacing: tab == nil ? 10 : 5) {
-            Image(systemName: style.symbol).font(.system(size: tab == nil ? 12 : 10, weight: .semibold))
+        return HStack(spacing: 10) {
+            Image(systemName: style.symbol).font(.system(size: 12, weight: .semibold))
                 // Control Center draws an enabled toggle as a white disc with a coloured glyph.
                 .foregroundStyle(n > 0 ? Color.accentColor : ink.detail)
-                .frame(width: disc, height: disc)
+                .frame(width: 30, height: 30)
                 .background(Circle().fill(Color.white.opacity(n > 0 ? 0.95 : 0.14)))
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: "\(n)").font(.system(size: 17, weight: .semibold, design: .rounded))
-                Text(style.name).font(.system(size: tab == nil ? 11 : 10.5)).foregroundStyle(.secondary).lineLimit(1)
+                Text(style.name).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
-        .frame(height: 61 - 2 * padding)
-        .module(padding, selected: s.filter == [group])
+        .frame(height: 41)
+        .module(10, selected: s.filter == [group])
         .contentShape(Rectangle())
         .onTapGesture {
             guard tab != nil else { return s.solo(group) }
@@ -888,8 +844,8 @@ struct PanelView: View {
         }
     }
 
-    private func prRow(_ row: (group: Int, pr: PR), highlighted: Bool = false, inset: CGFloat = 5) -> some View {
-        HoverRow(highlighted: highlighted, inset: inset, action: { s.open(row.pr.url) }) {
+    private func prRow(_ row: (group: Int, pr: PR), highlighted: Bool) -> some View {
+        HoverRow(highlighted: highlighted, action: { s.open(row.pr.url) }) {
             HStack(spacing: 7) {
                 // Approval only matters on your own PRs.
                 Chip(text: row.pr.chipText, symbol: groupStyle[row.group].chipSymbol,
@@ -897,10 +853,20 @@ struct PanelView: View {
                     // The title gives way, never the chip: one sharing the row's width wraps onto a second line.
                     .layoutPriority(1)
                 Text(verbatim: row.pr.title).lineLimit(1).truncationMode(.tail)
+                // The island has the width for the lines it changes; the dropdown keeps them for the tooltip.
+                if tab != nil, let added = row.pr.additions, let removed = row.pr.deletions {
+                    Spacer(minLength: 4)
+                    HStack(spacing: 5) {
+                        Text(verbatim: "+\(added)").foregroundStyle(Color.green.opacity(0.75))
+                        Text(verbatim: "−\(removed)").foregroundStyle(Color.red.opacity(0.75))
+                    }
+                    .font(.system(size: 10.5).monospacedDigit()).fixedSize()
+                    .accessibilityElement().accessibilityLabel("\(added) lines added, \(removed) removed")
+                }
             }
             .font(.system(size: 12)).foregroundStyle(.secondary)
         }
-        .help(row.pr.title)
+        .help([row.pr.title, row.pr.sizeText].compactMap { $0 }.joined(separator: "  "))
         .contextMenu {
             Button("Ignore this PR") { s.ignore(row.pr) }
             Button("Copy link") {

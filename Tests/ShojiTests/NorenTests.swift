@@ -18,9 +18,11 @@ struct NorenTests {
 
     @Test func theWindowIsNoLargerThanTheIsland() throws {
         let notch = try #require(notch)
-        // Resting, the right ear opens only for a countdown.
+        // Resting, the ear across from the dog opens only for a countdown.
         #expect(notch.frame(for: .ears(countdownWidth: nil)) == CGRect(x: 736, y: 1131, width: 282, height: 38))
         #expect(notch.frame(for: .ears(countdownWidth: 26)) == CGRect(x: 736, y: 1131, width: 328, height: 38))
+        #expect(notch.frame(for: .ears(countdownWidth: nil, dogOnRight: true)) == CGRect(x: 782, y: 1131, width: 282, height: 38))
+        #expect(notch.frame(for: .ears(countdownWidth: 26, dogOnRight: true)) == CGRect(x: 736, y: 1131, width: 328, height: 38))
         // With the dog kept in the menu bar, the notch and its shoulders.
         #expect(notch.frame(for: .bare) == CGRect(x: 782, y: 1131, width: 236, height: 38))
         let open = NorenShape.open(drop: 140)
@@ -36,14 +38,6 @@ struct NorenTests {
         #expect(DogForm(saved: nil) == .island)
         #expect(DogForm(saved: "dropdown") == .dropdown)
         #expect(DogForm(saved: "something newer") == .island)
-    }
-
-    @Test func aListTooLongForItsRoomEndsWithARowForTheRest() {
-        #expect(rowsShown(of: 5, capacity: 5) == 5)
-        #expect(rowsShown(of: 6, capacity: 5) == 4)
-        #expect(rowsShown(of: 0, capacity: 5) == 0)
-        #expect(rowsShown(of: 3, capacity: 1) == 0)
-        #expect(rowsShown(of: 3, capacity: 0) == 0)
     }
 
     @Test func arrowsGoAroundTheTabsThatShow() {
