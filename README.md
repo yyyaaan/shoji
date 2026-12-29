@@ -42,7 +42,7 @@ Shoji is deliberately not an editor, a diff viewer or an agent client. It never 
 
 ## Dogbar, the dog at the notch
 
-<p align="center"><img src="docs/images/noren.png" width="820" alt="Noren with invented data, three views of the screen's top edge: at rest, the dog with an amber collar left of the notch and paw prints counting down to a meeting right of it; open on Home, a black tray with Linear, review and meeting tiles and an aurora of colour along its edge; open on Reviews, the pull request list, each row ending with the lines it changes"></p>
+<p align="center"><img src="docs/images/noren.png" width="820" alt="Noren with invented data, three views of the screen's top edge: at rest, the dog with an amber collar left of the notch and paw prints counting down to a meeting right of it; open on Home, a black tray with Linear, review and meeting tiles, a memo card and an aurora of colour along its edge; open on Reviews, the pull request list, each row ending with the lines it changes"></p>
 
 - **A collar for your reviews.** Amber when a PR waits on you, green when it waits on your team, none when the queue is clear. Paw prints, a filling bone or a rolling ball count down the last 20 minutes to your next meeting.
 - **An island at the notch.** On a MacBook the dog sits beside the notch. A click, or ⌃⌥D from anywhere, grows a black tray from it, an aurora along its edge, with a tab for each thing it holds. The dog sits left or right of the notch, or stays in the menu bar, the notch bare until then.

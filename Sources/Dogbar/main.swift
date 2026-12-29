@@ -171,7 +171,8 @@ func graphQLString(_ s: String) -> String {
     "\"" + s.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
 }
 
-func fetchPRs(_ completion: @escaping @Sendable ([[PR]]?, String?) -> Void) {
+/// `sizes` asks for the lines each PR changes too.
+func fetchPRs(sizes: Bool = true, _ completion: @escaping @Sendable ([[PR]]?, String?) -> Void) {
     // No token is "not connected", not an error.
     guard let token = githubToken() else { return completion(nil, nil) }
 
@@ -181,7 +182,7 @@ func fetchPRs(_ completion: @escaping @Sendable ([[PR]]?, String?) -> Void) {
     let involved = """
         viewer { login } \(members)
         involved: search(type: ISSUE, query: \(graphQLString(involvedQuery)), first: 100) {
-          nodes { ... on PullRequest { number title url reviewDecision additions deletions repository { nameWithOwner } viewerLatestReview { state }
+          nodes { ... on PullRequest { number title url reviewDecision \(sizes ? "additions deletions" : "") repository { nameWithOwner } viewerLatestReview { state }
             latestOpinionatedReviews(first: 20) { nodes { state author { login } onBehalfOf(first: 5) { nodes { combinedSlug } } } }
             timelineItems(last: 50, itemTypes: [REVIEW_REQUESTED_EVENT, REVIEW_REQUEST_REMOVED_EVENT]) { nodes { __typename
               ... on ReviewRequestedEvent { requestedReviewer { ... on User { login } ... on Team { combinedSlug } } }
@@ -195,7 +196,7 @@ func fetchPRs(_ completion: @escaping @Sendable ([[PR]]?, String?) -> Void) {
     let body = "query {" + involved + queries.enumerated().filter { !$0.element.1.isEmpty }.map {
         """
         q\($0.offset): search(type: ISSUE, query: \(graphQLString($0.element.1)), first: \(perQueryLimit)) {
-          nodes { ... on PullRequest { number title url reviewDecision additions deletions repository { nameWithOwner } } }
+          nodes { ... on PullRequest { number title url reviewDecision \(sizes ? "additions deletions" : "") repository { nameWithOwner } } }
         }
         """
     }.joined(separator: " ") + "}"
@@ -215,12 +216,13 @@ func fetchPRs(_ completion: @escaping @Sendable ([[PR]]?, String?) -> Void) {
         guard let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return completion(nil, "Unreadable response")
         }
-        // Without the members or the reviewed PRs the open requests still count, so those errors don't fail the fetch;
-        // neither does a PR whose size GitHub can't tell, which only leaves that PR out.
-        let errors = (json["errors"] as? [[String: Any]] ?? []).filter {
-            let path = $0["path"] as? [Any]
-            return !["members", "involved"].contains(path?.first as? String) && !["additions", "deletions"].contains(path?.last as? String)
+        let all = json["errors"] as? [[String: Any]] ?? []
+        // A size GitHub can't tell takes its whole PR out of the answer, so the queue is asked for again without sizes.
+        if sizes, all.contains(where: { ["additions", "deletions"].contains(($0["path"] as? [Any])?.last as? String) }) {
+            return fetchPRs(sizes: false, completion)
         }
+        // Without the members or the reviewed PRs the open requests still count, so those errors don't fail the fetch.
+        let errors = all.filter { !["members", "involved"].contains(($0["path"] as? [Any])?.first as? String) }
         if let message = errors.first?["message"] as? String { return completion(nil, message) }
         guard let payload = json["data"] as? [String: Any] else { return completion(nil, "No data in response") }
 

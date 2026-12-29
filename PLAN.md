@@ -5,7 +5,7 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 ## Status
 
 - **Released:** v0.17.1 (Noren, the dog's island at the notch, since v0.17.0).
-- **In progress (`noren-polish-2`, v0.17.2):** the dog rests left or right of the notch or in the menu bar (Settings › Dogbar › The dog sits), Home is Linear, the tiles and the meeting again, and the island's Reviews rows end with the lines each PR changes. Still unproven from v0.17.1: Ask Hachi's field asks for the keyboard a tick later and again whenever the island gets it back, but the lost focus the user saw never showed in a demo driven without a click, with the old code either. Noren's checks under Now are the user's: it was built from pictures of a demo, never driven by hand.
+- **In progress (`noren-polish-2`, v0.17.2):** the dog rests left or right of the notch or in the menu bar (Settings › Dogbar › The dog sits), Home is Linear, the tiles and the meeting again, with a memo card its arrow folds away, and the island's Reviews rows end with the lines each PR changes. Still unproven from v0.17.1: Ask Hachi's field asks for the keyboard a tick later and again whenever the island gets it back, but the lost focus the user saw never showed in a demo driven without a click, with the old code either. Noren's checks under Now are the user's: it was built from pictures of a demo, never driven by hand.
 - **Blockers:** none.
 
 ## Tasks
@@ -26,6 +26,7 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 - [ ] ⌘L in Shoji on the notch display opens the island's field, and folding returns the keyboard to the pane you were in; ⌘L again closes it, or beeps while a command works; on a display without a notch, with the dog quit or with Dropdown chosen, ⌘L is Shoji's own field
 - [ ] Typing works at once, without a click, after ⌃⌥L from another app, after ⌘L in Shoji, after the paw, and after a reply that failed (the field is yours again); if it still doesn't, note which of these and what was in front
 - [ ] P opens Reviews with the whole list from any tab, again returns Home; each row ends with the lines its PR changes, as GitHub counts them, and the dropdown's rows say so in their tooltip
+- [ ] Home's memo card: it shows the memo's first lines and follows an edit; a click opens the Memo tab already editing; the arrow in the gap folds it away and the tiles widen, the arrow at Home's right edge brings it back, the island never changes width, and the choice is kept after the dog restarts; with Memo off in Settings there is no card and no arrow
 - [ ] Settings › Dogbar › The dog sits, Right of the notch: the dog moves to the right ear at once and the countdown to the left; opening, the dog rides the tray's right end without blinking and the tabs start at the far left; the status items and menus beside the ears keep their clicks
 - [ ] The dog sits, In the menu bar: the dog and its countdown are back among the status items and the notch is bare; a click on that dog or ⌃⌥D grows the tray from the notch, the menus beside the notch keep their clicks, and choosing a side brings the ears back at once
 - [ ] VoiceOver and Full Keyboard Access reach the island's dog, tabs and buttons (a System Events script listed none)

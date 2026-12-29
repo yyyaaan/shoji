@@ -38,6 +38,10 @@ final class Store: ObservableObject {
     @Published var showKeys = false
     @Published var showMemo = false { didSet { if !showMemo { editingMemo = false } } }
     @Published var editingMemo = false
+    /// The memo card on the island's Home, which its arrow folds away.
+    @Published var homeMemo = UserDefaults.standard.object(forKey: "homeMemo") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(homeMemo, forKey: "homeMemo") }
+    }
     /// Reread whenever the panel opens, so edits made in Shoji show up.
     @Published var memo = loadMemo() { didSet { if editingMemo && memo != oldValue { saveMemo(memo) } } }
     @Published var showActions = false
@@ -583,7 +587,9 @@ struct PanelView: View {
     }
 
     private var home: some View {
-        let github = Part.github.isOn, calendar = Part.calendar.isOn
+        let github = Part.github.isOn, calendar = Part.calendar.isOn, memo = Part.memo.isOn
+        // Alone on Home, the card has nothing to give room to and stays.
+        let alone = memo && !Part.linear.isOn && !github && !calendar
         return HStack(alignment: .top, spacing: 10) {
             if Part.linear.isOn { hero.frame(width: 168) }
             if github || calendar {
@@ -597,11 +603,59 @@ struct PanelView: View {
                     }
                     if calendar { meetingTile }
                 }
-            } else if !Part.linear.isOn {
+            } else if !Part.linear.isOn && !memo {
                 Text("Nothing here is switched on in Settings").font(.system(size: 12)).foregroundStyle(.secondary).padding(8)
+            }
+            // The island keeps its width: the tiles give the card its room.
+            if memo && (s.homeMemo || alone) {
+                memoCard.frame(width: 168)
+                    .overlay(alignment: .leading) { if !alone { memoArrow.offset(x: -10) } }
+                    .transition(.opacity)
             }
         }
         .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .trailing) { if memo && !s.homeMemo && !alone { memoArrow.offset(x: 11) } }
+    }
+
+    /// The memo's first lines, as many as the tiles beside it are tall; a click edits it in its tab.
+    private var memoCard: some View {
+        let text = s.memo.trimmingCharacters(in: .whitespacesAndNewlines)
+        return GeometryReader { box in
+            Group {
+                if text.isEmpty {
+                    Text("Nothing yet").foregroundStyle(.tertiary)
+                } else {
+                    Text((try? AttributedString(markdown: text, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+                         ?? AttributedString(text))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(.system(size: 11.5))
+            .lineLimit(max(1, Int(box.size.height / 14)))
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .frame(minHeight: 41)
+        .module(10)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            s.stage = .tray(.memo)
+            s.editingMemo = true
+        }
+        .help("Memo (M): click to edit")
+        .accessibilityElement().accessibilityLabel("Memo").accessibilityValue(text).accessibilityAddTraits(.isButton)
+    }
+
+    /// A quiet handle in the gap beside the memo card, or at Home's edge once the card is folded away.
+    private var memoArrow: some View {
+        Button { withAnimation(.snappy(duration: 0.25)) { s.homeMemo.toggle() } } label: {
+            Image(systemName: s.homeMemo ? "chevron.compact.right" : "chevron.compact.left")
+                .font(.system(size: 15, weight: .medium)).foregroundStyle(.tertiary)
+                .frame(width: 10, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(s.homeMemo ? "Hide the memo" : "Show the memo")
+        .accessibilityLabel(s.homeMemo ? "Hide the memo" : "Show the memo")
     }
 
     private var dropdown: some View {
