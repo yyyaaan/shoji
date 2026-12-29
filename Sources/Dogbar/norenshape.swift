@@ -40,6 +40,9 @@ struct NorenShape: Equatable {
         NorenShape(left: ear, right: countdownWidth.map { $0 + 20 } ?? 0, drop: 0)
     }
 
+    /// Resting with the dog kept in the menu bar: the notch alone.
+    static let bare = NorenShape(left: 0, right: 0, drop: 0)
+
     static func open(drop: CGFloat) -> NorenShape { NorenShape(left: wing, right: wing, drop: drop) }
 
     var loose: NorenShape { NorenShape(left: left + Self.slack, right: right + Self.slack, drop: drop + Self.slack) }
@@ -48,6 +51,11 @@ struct NorenShape: Equatable {
     func union(_ other: NorenShape) -> NorenShape {
         NorenShape(left: max(left, other.left), right: max(right, other.right), drop: max(drop, other.drop))
     }
+}
+
+/// How many of `count` rows show in room for `capacity`: all of them, or one fewer, leaving the last row to count the rest.
+func rowsShown(of count: Int, capacity: Int) -> Int {
+    count <= capacity ? count : max(capacity - 1, 0)
 }
 
 /// The notch of a display, in screen coordinates (origin bottom left).

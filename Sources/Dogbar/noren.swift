@@ -10,6 +10,12 @@ extension DogForm {
         get { DogForm(saved: UserDefaults.standard.string(forKey: key)) }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: key) }
     }
+
+    /// With the island: the dog stays among the menu bar's status items and the notch is bare until the tray opens.
+    static var dogInBar: Bool {
+        get { UserDefaults.standard.bool(forKey: "dogInMenuBar") }
+        set { UserDefaults.standard.set(newValue, forKey: "dogInMenuBar") }
+    }
 }
 
 extension NSScreen {
@@ -45,7 +51,7 @@ extension NorenTab {
     var help: String {
         switch self {
         case .home: "Home"
-        case .reviews: "Reviews (1 2 3)"
+        case .reviews: "Reviews (P, 1 2 3)"
         case .worktrees: "Worktrees (W)"
         case .memo: "Memo (M)"
         case .keys: "Shortcuts (K)"
@@ -135,7 +141,7 @@ struct NorenView: View {
     private var isWorking: Bool { s.stage == .ask && hachi.stage == .working }
 
     private var shape: NorenShape {
-        s.stage.isOpen ? .open(drop: min(contentHeight, maxDrop)) : .ears(countdownWidth: countdown?.size.width)
+        s.stage.isOpen ? .open(drop: min(contentHeight, maxDrop)) : s.dogInBar ? .bare : .ears(countdownWidth: countdown?.size.width)
     }
 
     var body: some View {
@@ -172,6 +178,8 @@ struct NorenView: View {
         .background(outline.fill(.black))
         .clipShape(outline)
         .background { aurora(radius: outline.radius, isOn: isOpen) }
+        // With the dog in the menu bar, the notch is bare at rest: no shoulders beside it either.
+        .opacity(isOpen || !s.dogInBar ? 1 : 0)
         .offset(x: (shape.right - shape.left) / 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // No bounce on the way back: an ear narrower than its mark for a moment would blink it.
@@ -199,7 +207,7 @@ struct NorenView: View {
         .accessibilityHidden(true)
     }
 
-    /// The dog with its collar, as in the menu bar; the tabs follow once open.
+    /// The dog with its collar, as in the menu bar; the tabs and Ask Hachi follow once open.
     private var leftWing: some View {
         HStack(spacing: 2) {
             Button { s.stage.isOpen ? s.dismiss() : s.summon(.tray(.home)) } label: {
@@ -217,16 +225,19 @@ struct NorenView: View {
             .accessibilityLabel("Dogbar")
             .help(s.error ?? "Dogbar (⌃⌥D)")
             if s.stage.isOpen {
-                ForEach(s.tabs, id: \.self) { tab in
-                    WingButton(symbol: tab.symbol, isOn: s.stage == .tray(tab) && !s.choosingProfile, help: tab.help) { s.stage = .tray(tab) }
-                }
-                // Leaving the field would stop its command; Esc does that.
-                .disabled(isWorking)
+                ForEach(s.tabs.filter { $0 != .keys }, id: \.self) { tabButton($0) }
+                WingButton(symbol: "pawprint.fill", isOn: s.stage == .ask, help: "Ask Hachi (A, ⌃⌥L)") { s.summon(.ask) }
             }
         }
     }
 
-    /// A near meeting's countdown beside the notch; once open, the dropdown's footer.
+    private func tabButton(_ tab: NorenTab) -> some View {
+        WingButton(symbol: tab.symbol, isOn: s.stage == .tray(tab) && !s.choosingProfile, help: tab.help) { s.stage = .tray(tab) }
+            // Leaving the field would stop its command; Esc does that.
+            .disabled(isWorking)
+    }
+
+    /// A near meeting's countdown beside the notch; once open, Keys and the dropdown's footer.
     private var rightWing: some View {
         HStack(spacing: 2) {
             if let countdown {
@@ -242,7 +253,7 @@ struct NorenView: View {
                 } else {
                     Text(verbatim: s.fetchTime).font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)
                         .help("Last updated").padding(.trailing, 4)
-                    WingButton(symbol: "pawprint.fill", isOn: s.stage == .ask, help: "Ask Hachi (A, ⌃⌥L)") { s.summon(.ask) }
+                    tabButton(.keys)
                     if Browser.chrome.installed {
                         WingButton(symbol: "person.crop.circle", isOn: s.choosingProfile, help: "Open Chrome in a profile (C)") {
                             if case .tray = s.stage {} else { s.stage = .tray(.home) }
@@ -320,8 +331,15 @@ struct AskTray: View {
             }
         }
         .module(6)
-        .onAppear { focused = true }
-        .onChange(of: isEditable) { if isEditable { focused = true } }
+        .onAppear(perform: focus)
+        .onChange(of: isEditable) { if isEditable { focus() } }
+        // Back at an answer that waited, the island takes the keyboard again and the field with it.
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in focus() }
+    }
+
+    /// A tick later: focus asked for while the field is still being put in its window, or enabled again, is dropped.
+    private func focus() {
+        DispatchQueue.main.async { focused = true }
     }
 
     private func status(_ reply: String, @ViewBuilder icon: () -> some View) -> some View {
@@ -455,12 +473,14 @@ final class Noren {
         held = held.union(wanted)
         place()
         // A folding island still fills its window: until that shrinks, clicks go through it to what is below.
-        panel.ignoresMouseEvents = !isOpen && held != wanted
+        // A bare notch never takes them: its window is the notch and the shoulders beside it.
+        panel.ignoresMouseEvents = !isOpen && (held != wanted || store.dogInBar)
         guard held != wanted else { return }
         let settle = DispatchWorkItem { [weak self] in
-            self?.held = wanted
-            self?.place()
-            self?.panel.ignoresMouseEvents = false
+            guard let self else { return }
+            held = wanted
+            place()
+            panel.ignoresMouseEvents = !isOpen && store.dogInBar
         }
         settling = settle
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: settle)
