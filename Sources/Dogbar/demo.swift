@@ -2,10 +2,25 @@ import Foundation
 
 /// `--demo` (Debug only): invented data with the panel open at the screen's top right, for README screenshots
 /// (docs/images/README.md); `DOGBAR_DEMO_ICON=<file.png>` also saves the menu bar icon, `--translate` adds a translation.
+/// `--island=<stage>` shows the island instead, at `ears`, a tab's name, `translate` (with `--translate`) or `ask`; `--fold` closes either again after a moment.
 #if DEBUG
 let isDemo = CommandLine.arguments.contains("--demo")
+let demoStage: NorenStage? = isDemo ? CommandLine.arguments.lazy.compactMap { argument -> NorenStage? in
+    guard argument.hasPrefix("--island=") else { return nil }
+    switch argument.dropFirst(9) {
+    case "ears": return .ears
+    case "reviews": return .tray(.reviews)
+    case "worktrees": return .tray(.worktrees)
+    case "memo": return .tray(.memo)
+    case "keys": return .tray(.keys)
+    case "translate": return .translate
+    case "ask": return .ask
+    default: return .tray(.home)
+    }
+}.first : nil
 #else
 let isDemo = false
+let demoStage: NorenStage? = nil
 #endif
 
 #if DEBUG

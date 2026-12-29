@@ -42,7 +42,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fi.yan.shoji
-        MARKETING_VERSION: "0.16.1"
+        MARKETING_VERSION: "0.17.0"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         # Merged with the generated keys; holds what has no INFOPLIST_KEY_ setting (the card drag type).
@@ -78,7 +78,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Dogbar
         INFOPLIST_KEY_LSUIElement: YES
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Dogbar shows your next meeting and how long until it starts.
-        INFOPLIST_KEY_NSAppleEventsUsageDescription: Dogbar asks Finder for a new window when you press F.
+        INFOPLIST_KEY_NSAppleEventsUsageDescription: Dogbar asks Finder for a new window when you press F. The command Ask Hachi runs from its island may control other apps.
         ENABLE_APP_SANDBOX: NO
         SKIP_INSTALL: YES
       configs:
@@ -91,8 +91,9 @@ targets:
     platform: macOS
     sources:
       - path: Tests/ShojiTests
-      # The dog's one pure rule; the rest of it is an app of its own.
+      # The dog's pure rules; the rest of it is an app of its own.
       - path: Sources/Dogbar/reviews.swift
+      - path: Sources/Dogbar/norenshape.swift
     dependencies:
       - target: Shoji
     settings:

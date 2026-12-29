@@ -8,8 +8,8 @@ let refreshInterval: TimeInterval = 300
 let menuOpenMinAge: TimeInterval = 30
 let perQueryLimit = 30
 let iconSize: CGFloat = 20
-/// ⌃⌥D, "D for dog"; ⌃⌥T translates the clipboard.
-let hotKeyCode = UInt32(kVK_ANSI_D), translateKeyCode = UInt32(kVK_ANSI_T), hotKeyModifiers = UInt32(controlKey | optionKey)
+/// ⌃⌥D, "D for dog"; ⌃⌥T translates the clipboard; ⌃⌥L asks Hachi, as ⌘L does in Shoji.
+let hotKeyCodes = [UInt32(kVK_ANSI_D), UInt32(kVK_ANSI_T), UInt32(kVK_ANSI_L)], hotKeyModifiers = UInt32(controlKey | optionKey)
 let collarTeam = NSColor(red: 0.20, green: 0.80, blue: 0.25, alpha: 1)
 let collarMine = NSColor(red: 1.00, green: 0.70, blue: 0.05, alpha: 1)
 let iconOpacity: CGFloat = 1.0
@@ -667,8 +667,16 @@ final class DogBar: NSObject, NSApplicationDelegate {
     private var monitors: [Any] = []
     private var timer: Timer?
     private var minuteTimer: Timer?
-    private var hotKeys: [EventHotKeyRef?] = [nil, nil]
+    private var hotKeys: [EventHotKeyRef?] = [nil, nil, nil]
     private var openedByHotKey = false
+    /// While the island is chosen and a display has a notch.
+    private var noren: Noren?
+    /// A command was left running in the island for another app or Space.
+    private var askLeft = false
+    /// Asked from the island with Shoji's command, its recent questions too.
+    private lazy var hachi = AskHachi(refocus: { [weak self] in if self?.store.stage == .ask { self?.close() } },
+                                      environment: ProcessInfo.processInfo.environment.forCommands,
+                                      defaults: isDemo ? nil : shojiID.flatMap(UserDefaults.init(suiteName:)))
     private lazy var settings = SettingsModel()
     private var settingsWindow: NSWindow?
 
@@ -678,18 +686,34 @@ final class DogBar: NSObject, NSApplicationDelegate {
         // Open on mouse-down, as a real menu does.
         statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         store.onChange = { [weak self] in self?.render() }
-        store.dismiss = { [weak self] in self?.close() }
+        store.dismiss = { [weak self] in self?.shut() }
         store.openSettings = { [weak self] in self?.showSettings($0) }
+        store.formChanged = { [weak self] in self?.syncIsland() }
+        store.leftAsk = { [weak self] in self?.hachi.close() }
+        store.summon = { [weak self] in if $0 == .ask { self?.askHachi() } else { self?.unfold($0) } }
+        store.away = { [weak self] in self?.away() }
         settings.onApply = { [weak self] in self?.applySettings() }
         NSApp.mainMenu = editMenu()
         // From Shoji's ⌘,. A dog Shoji had to start gets `--settings` instead.
         DistributedNotificationCenter.default().addObserver(forName: .init("dev.dogbar.openSettings"), object: Bundle.main.bundleIdentifier, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.showSettings(.shoji) }
         }
+        // Shoji's ⌘L. Only an island that shows answers, so Shoji opens its own field when nothing comes back.
+        DistributedNotificationCenter.default().addObserver(forName: DogForm.ask, object: Bundle.main.bundleIdentifier, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.noren != nil, !isDemo else { return }
+                DistributedNotificationCenter.default().postNotificationName(DogForm.askTaken, object: shojiID, deliverImmediately: true)
+                self.askHachi()
+            }
+        }
         if CommandLine.arguments.contains("--settings") { DispatchQueue.main.async { self.showSettings(.shoji) } }
         render()
         store.fetch()
         registerHotKey()
+        syncIsland()
+        NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncIsland() }
+        }
         // macOS asks once. EventKit answers off the main thread, so the closure can't be main-actor isolated.
         if !isDemo {
             calendarStore.requestFullAccessToEvents { @Sendable [weak self] _, _ in
@@ -721,12 +745,19 @@ final class DogBar: NSObject, NSApplicationDelegate {
             }
         }
         center.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.close() }
+            MainActor.assumeIsolated { self?.away() }
         }
         #if DEBUG
         if isDemo {
-            toggle(byHotKey: false)
+            toggle(byHotKey: demoStage != nil)
             store.showDemo()
+            switch demoStage {
+            case .ask: askHachi()
+            case .ears: close()
+            case let stage?: store.stage = stage
+            case nil: break
+            }
+            if CommandLine.arguments.contains("--fold") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.close() } }
         }
         #endif
     }
@@ -735,7 +766,6 @@ final class DogBar: NSObject, NSApplicationDelegate {
         if settingsWindow?.isVisible == true, settings.fetchErrors.github != store.error || settings.fetchErrors.linear != store.linearError {
             settings.fetchErrors = (store.error, store.linearError)
         }
-        let counts = store.counts
         guard let button = statusItem.button else { return }
         button.imagePosition = .imageOnly
 
@@ -748,8 +778,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
                 .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: iconSize, weight: .semibold, scale: .medium)
                     .applying(NSImage.SymbolConfiguration(paletteColors: [body])))
         } else {
-            let collar = counts[0] > 0 ? collarMine : counts[1] > 0 ? collarTeam : body
-            image = dogImage(body: body, collar: collar)
+            image = dogImage(body: body, collar: store.collar ?? body)
         }
         // The calendar doesn't depend on GitHub, so the countdown shows beside the error icon too.
         if Part.calendar.isOn, let dog = image, let meeting = store.meeting, let indicator = store.countdown.image(for: meeting, ink: body) {
@@ -771,7 +800,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
 
         button.alphaValue = iconOpacity
         let meetingLine = store.meeting.map { "\($0.title) \(untilText($0.start) == "now" ? "now" : "in " + untilText($0.start))" }
-        button.toolTip = (store.error ?? zip(queries, counts).map { "\($0.0): \($1)" }.joined(separator: "\n"))
+        button.toolTip = (store.error ?? zip(queries, store.counts).map { "\($0.0): \($1)" }.joined(separator: "\n"))
             + (meetingLine.map { "\n" + $0 } ?? "")
     }
 
@@ -800,27 +829,135 @@ final class DogBar: NSObject, NSApplicationDelegate {
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
                               MemoryLayout<EventHotKeyID>.size, nil, &key)
             let dog = Unmanaged<DogBar>.fromOpaque(context).takeUnretainedValue()
-            if key.id == 2 { dog.translate() } else { dog.toggle(byHotKey: true) }
+            switch key.id {
+            case 2: dog.translate()
+            case 3: dog.askHachi()
+            default: dog.toggle(byHotKey: true)
+            }
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
-        for (index, code) in [hotKeyCode, translateKeyCode].enumerated() {
-            RegisterEventHotKey(code, hotKeyModifiers, EventHotKeyID(signature: OSType(0x646F6762), id: UInt32(index + 1)),
+        for index in 0..<2 { setHotKey(index, on: true) }
+    }
+
+    private func setHotKey(_ index: Int, on: Bool) {
+        if on, hotKeys[index] == nil {
+            RegisterEventHotKey(hotKeyCodes[index], hotKeyModifiers, EventHotKeyID(signature: OSType(0x646F6762), id: UInt32(index + 1)),
                                 GetApplicationEventTarget(), 0, &hotKeys[index])
+        } else if !on, let key = hotKeys[index] {
+            UnregisterEventHotKey(key)
+            hotKeys[index] = nil
         }
+    }
+
+    // MARK: Island
+
+    /// The island shows while it is chosen and a display has a notch. The menu bar dog stays for any display without one,
+    /// and ⌃⌥L is only the dog's while there is an island to ask in.
+    private func syncIsland() {
+        // A demo shows the island only when asked for one, whatever the setting.
+        let screen = (isDemo ? demoStage != nil : store.form == .island) ? NSScreen.screens.first { $0.notch != nil } : nil
+        if let screen, let notch = screen.notch {
+            if noren == nil {
+                let noren = Noren(store: store, hachi: hachi)
+                // However the keyboard left a running command (a click, ⌘Tab, another Space), and until it is back.
+                NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: noren.panel, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { if self?.isAsking == true { self?.askLeft = true } }
+                }
+                NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: noren.panel, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.askLeft = false }
+                }
+                self.noren = noren
+            }
+            noren?.show(on: screen, notch: notch)
+        } else if let noren {
+            if noren.isOpen { close() }
+            noren.hide()
+            self.noren = nil
+        }
+        statusItem.isVisible = noren == nil || NSScreen.screens.contains { $0.notch == nil }
+        setHotKey(2, on: noren != nil)
+    }
+
+    /// From the shortcut, the island opens where the pointer is on its display, or where there is no menu bar dog to open under.
+    private var opensIsland: Bool {
+        guard let noren, openedByHotKey else { return false }
+        return !statusItem.isVisible || noren.screen.map { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } == true
+    }
+
+    /// ⌃⌥L and the island's paw: again closes it.
+    func askHachi() {
+        guard let noren else { return NSSound.beep() }
+        if store.stage == .ask {
+            // Left for another app meanwhile, the shortcut returns to it, as ⌘L does in Shoji.
+            if noren.panel.isKeyWindow && !askLeft || isDemo { return shut() }
+            askLeft = false
+            noren.open(.ask)
+            return
+        }
+        hachi.open(command: isDemo ? "echo" : nil)
+        unfold(.ask)
+        // Its window is the island, which has the keyboard now.
+        hachi.keyChanged(true)
+    }
+
+    /// Opens the island, or moves an open one to another stage.
+    private func unfold(_ stage: NorenStage) {
+        guard let noren else { return }
+        if panel.isVisible { close() }
+        if !noren.isOpen {
+            reload()
+            watch(noren.panel)
+        }
+        noren.open(stage)
+    }
+
+    private var isOpen: Bool { panel.isVisible || noren?.isOpen == true }
+    private var isAsking: Bool { store.stage == .ask && hachi.stage == .working }
+
+    /// A click elsewhere or another Space closes what is open, but never stops a command, and the answer to one left
+    /// running waits in the island, which is on every Space, until you are back at it. Whether it was left is the
+    /// keyboard's to say (`askLeft`): a Space switch or a press on the island's margin may leave it where it is.
+    private func away() {
+        if isAsking || askLeft && store.stage == .ask { return }
+        close()
+    }
+
+    /// Closing by the dog, its keys or a button: not while a command works, which only Esc stops.
+    private func shut() {
+        if isAsking { NSSound.beep() } else { close() }
+    }
+
+    /// A command still running would outlive the dog and its time limit.
+    func applicationWillTerminate(_ notification: Notification) {
+        if noren != nil { hachi.close() }
     }
 
     /// Again on an open translation closes it; on a panel open without one, adds it.
     func translate() {
-        if panel.isVisible && store.translation != nil { close(); return }
-        if !panel.isVisible { toggle(byHotKey: true) }
+        // Leaving the field would stop its command.
+        if isAsking { return NSSound.beep() }
+        if isOpen && store.translation != nil { close(); return }
+        if !isOpen { toggle(byHotKey: true) }
+        // An island left open for an answer gets the keyboard back with it.
+        if let noren, noren.isOpen { noren.open(.translate) }
         store.translateClipboard()
     }
 
     @objc private func dogClicked() { toggle(byHotKey: false) }
 
     func toggle(byHotKey: Bool) {
-        if panel.isVisible { close(); return }
+        if isOpen { shut(); return }
         openedByHotKey = byHotKey
+        if opensIsland { return unfold(.tray(.home)) }
+        reload()
+        place()
+        panel.makeKeyAndOrderFront(nil)
+        statusItem.button?.highlight(true)
+        watch(panel)
+    }
+
+    /// What an opening dropdown or island rereads, and the state it starts from.
+    private func reload() {
         store.ignored = loadIgnored()
         store.worktrees = listWorktrees()
         store.refreshBranches()
@@ -836,41 +973,86 @@ final class DogBar: NSObject, NSApplicationDelegate {
         store.cursor = nil
         store.translation = nil
         if Date().timeIntervalSince(store.lastFetch ?? .distantPast) > menuOpenMinAge { store.fetch() }
-        place()
-        panel.makeKeyAndOrderFront(nil)
-        statusItem.button?.highlight(true)
+    }
 
+    /// While the dropdown or the island is open: a click elsewhere closes it, and its keys are the dog's.
+    private func watch(_ window: NSWindow) {
         // Our own clicks never reach a global monitor, so this fires only for clicks outside dogbar.
-        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in self?.close() }) {
+        if let m = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            self?.away()
+        }) {
             monitors.append(m)
         }
         if let m = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            // Only the panel's keys: Settings may be open beside it, and typing there must stay text.
-            guard let self, event.window === self.panel, self.handleKey(event) else { return event }
+            // Only its own keys: Settings may be open beside it, and typing there must stay text.
+            guard let self, event.window === window, self.handleKey(event) else { return event }
             return nil
         }) {
             monitors.append(m)
         }
     }
 
+    /// The island's own keys; nil leaves the key to the dropdown's rules, which its trays share.
+    private func islandKey(_ event: NSEvent) -> Bool? {
+        let key = event.charactersIgnoringModifiers ?? ""
+        let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
+        // Shoji's key reaches the dog while the island has the keyboard: it closes what it opened.
+        if flags == .command, key.lowercased() == "l" {
+            // The press that opened it from Shoji repeats into the island while held.
+            if !event.isARepeat { askHachi() }
+            return true
+        }
+        if store.stage == .ask {
+            // While an input method composes, its keys (Esc cancels) are its own.
+            if (noren?.panel.firstResponder as? NSTextInputClient)?.hasMarkedText() == true { return false }
+            return hachi.key(key, plain: flags.isEmpty) || editingKey(event)
+        }
+        // Nothing else of the dog's shows beside a translation.
+        if store.stage == .translate { return event.keyCode == 53 || flags.contains(.command) ? nil : true }
+        guard case .tray(let tab) = store.stage, !store.editingMemo, !store.choosingProfile, !flags.contains(.command) else { return nil }
+        switch (event.keyCode, key.lowercased()) {
+        case (123, _), (124, _): store.stage = .tray(tab.next(event.keyCode == 124 ? 1 : -1, among: store.tabs))
+        case (125, _) where tab == .home && store.tabs.contains(.reviews):
+            store.stage = .tray(.reviews)
+            store.move(1)
+        case (_, "1"), (_, "2"), (_, "3"):
+            if tab == .reviews { return nil }
+            guard store.tabs.contains(.reviews) else { return true }
+            store.filter = [Int(key)! - 1]
+            store.stage = .tray(.reviews)
+        // A tab switched off takes its key with it, rather than leaving it to the dropdown's sections.
+        case (_, "w"), (_, "m"), (_, "k"):
+            let to: NorenTab = key.lowercased() == "w" ? .worktrees : key.lowercased() == "m" ? .memo : .keys
+            if store.tabs.contains(to) { store.stage = .tray(tab == to ? .home : to) }
+        case (_, "a"): askHachi()
+        default: return nil
+        }
+        return true
+    }
+
+    /// Neither window activates the dog, so its menu can't be relied on for editing keys; they're passed to the text view here.
+    private func editingKey(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.contains(.command) else { return false }
+        let action: String? = switch event.charactersIgnoringModifiers?.lowercased() {
+        case "x": "cut:"
+        case "c": "copy:"
+        case "v": "paste:"
+        case "a": "selectAll:"
+        case "z": event.modifierFlags.contains(.shift) ? "redo:" : "undo:"
+        default: nil
+        }
+        guard let action else { return false }
+        return NSApp.sendAction(Selector(action), to: nil, from: nil)
+    }
+
     /// The panel is the key window, so its keys need no permission.
     private func handleKey(_ event: NSEvent) -> Bool {
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
-        // While the memo is edited, keys are text and only Esc leaves. The panel doesn't activate the dog, so its menu
-        // can't be relied on for editing keys; they're passed to the text view here.
+        if noren?.isOpen == true, let taken = islandKey(event) { return taken }
+        // While the memo is edited, keys are text and only Esc leaves.
         if store.editingMemo {
             if event.keyCode == 53 { withAnimation(.snappy(duration: 0.2)) { store.editingMemo = false }; return true }
-            guard event.modifierFlags.contains(.command) else { return false }
-            let action: String? = switch key {
-            case "x": "cut:"
-            case "c": "copy:"
-            case "v": "paste:"
-            case "a": "selectAll:"
-            case "z": event.modifierFlags.contains(.shift) ? "redo:" : "undo:"
-            default: nil
-            }
-            guard let action else { return false }
-            return NSApp.sendAction(Selector(action), to: nil, from: nil)
+            return editingKey(event)
         }
         // "C" mode takes the next key: a digit picks a profile, anything else just leaves the mode.
         if store.choosingProfile {
@@ -970,6 +1152,12 @@ final class DogBar: NSObject, NSApplicationDelegate {
     private func close() {
         panel.orderOut(nil)
         statusItem.button?.highlight(false)
+        if noren?.isOpen == true {
+            noren?.fold()
+            // A Home tile narrows Reviews to its group; a folded island forgets that, or the dropdown would inherit it.
+            store.filter = [0, 1, 2]
+        }
+        askLeft = false
         store.translation = nil
         monitors.forEach(NSEvent.removeMonitor)
         monitors = []

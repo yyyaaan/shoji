@@ -326,6 +326,18 @@ struct SettingsView: View {
             Section("Show") {
                 ForEach(Part.allCases, id: \.self) { Toggle($0.title, isOn: m.shows($0)) }
             }
+            Section {
+                Picker("Show as", selection: $s.form) {
+                    ForEach(DogForm.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
+            } footer: {
+                if s.form == .island {
+                    Text(NSScreen.screens.contains { $0.notch != nil }
+                         ? "The dog sits beside the notch; click it or press ⌃⌥D, and ⌃⌥L asks Hachi from anywhere, as Shoji's ⌘L does on this display. A display without a notch keeps the menu bar dog and its dropdown."
+                         : "No display here has a notch, so the dropdown stays.")
+                        .foregroundStyle(.secondary)
+                }
+            }
             Section("Panel") {
                 Picker("Open links in", selection: $s.browser) {
                     ForEach(Browser.allCases.filter(\.installed), id: \.self) { Text($0.name).tag($0) }

@@ -108,7 +108,10 @@ struct ShojiCommands: Commands {
             button(.newThread) { store.newThread() }
             button(.quickTerminal) { sessions.togglePopup() }
             button(.scratchpad) { scratchpad.toggle() }
-            button(.askHachi) { askHachi.toggle() }
+            button(.askHachi) {
+                if askHachi.isOpen { return askHachi.toggle() }
+                DogbarHelper.askHachi(from: NSApp.keyWindow ?? NSApp.mainWindow) { askHachi.toggle() }
+            }
         }
 
         // Off in the Hub, where the focused pane is out of sight. On an empty pane it closes the pane, the last one excepted;

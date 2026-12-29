@@ -13,9 +13,9 @@ struct AskHachiView: View {
             switch hachi.stage {
             case .typing: EmptyView()
             case .working: status { ProgressView().controlSize(.small) } text: { Text("Looking… Esc stops it") }
-            case .done(let reply): status { Image(systemName: "checkmark") } text: { Self.styled(reply) }
+            case .done(let reply): status { Image(systemName: "checkmark") } text: { Text(AskHachi.styled(reply)) }
             case .notDone(let reply, let code):
-                status { Image(systemName: code == 3 ? "questionmark.circle" : "exclamationmark.triangle") } text: { Self.styled(reply) }
+                status { Image(systemName: code == 3 ? "questionmark.circle" : "exclamationmark.triangle") } text: { Text(AskHachi.styled(reply)) }
             }
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -125,23 +125,10 @@ struct AskHachiView: View {
     private var line: some View {
         Rectangle().fill(.white.opacity(0.12)).frame(height: 1)
     }
-
-    /// Only Markdown's `code` marks: the rest of it would eat characters of file names (`__init__.py`).
-    private static func styled(_ reply: String) -> Text {
-        let parts = reply.components(separatedBy: "`")
-        guard parts.count > 1, !parts.count.isMultiple(of: 2) else { return Text(verbatim: reply) }
-        var styled = AttributedString()
-        for (index, part) in parts.enumerated() {
-            var piece = AttributedString(part)
-            if !index.isMultiple(of: 2) { piece.inlinePresentationIntent = .code }
-            styled += piece
-        }
-        return Text(styled)
-    }
 }
 
 #Preview("Field") {
-    let hachi = AskHachi(store: Mock.store(), environment: [:], defaults: nil)
+    let hachi = AskHachi(refocus: {}, environment: [:], defaults: nil)
     hachi.open(command: "echo")
     return AskHachiView(hachi: hachi)
         .frame(width: 680, height: 58)
@@ -150,7 +137,7 @@ struct AskHachiView: View {
 }
 
 #Preview("Not opened") {
-    let hachi = AskHachi(store: Mock.store(), environment: [:], defaults: nil)
+    let hachi = AskHachi(refocus: {}, environment: [:], defaults: nil)
     hachi.open(command: "echo 'No match for that. Closest: `web status`, `api status`.'; exit 3;")
     hachi.text = "open the wbe status"
     hachi.send()
