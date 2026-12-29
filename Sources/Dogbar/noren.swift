@@ -145,7 +145,7 @@ struct NorenView: View {
             HStack(spacing: 0) {
                 leftWing.frame(width: shape.left, alignment: .leading).clipped()
                 Color.clear.frame(width: notch.width)
-                rightWing.frame(width: shape.right, alignment: .trailing).clipped()
+                rightWing.frame(width: shape.right, alignment: .leading).clipped()
             }
             .frame(height: notch.height)
             if isOpen {
@@ -173,7 +173,8 @@ struct NorenView: View {
         .clipShape(outline)
         .offset(x: (shape.right - shape.left) / 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(.spring(duration: 0.38, bounce: 0.18), value: shape)
+        // No bounce on the way back: an ear narrower than its mark for a moment would blink it.
+        .animation(isOpen ? .spring(duration: 0.38, bounce: 0.18) : .smooth(duration: 0.3), value: shape)
         .onChange(of: shape, initial: true) { onShape($1) }
         .foregroundStyle(ink.title, ink.detail, ink.hint)
         .environment(\.onIsland, true)
@@ -366,6 +367,8 @@ final class Noren {
         panel.hasShadow = false
         panel.isMovable = false
         panel.hidesOnDeactivate = false
+        // Folding orders it out and in again; a fade there would blink the ears.
+        panel.animationBehavior = .none
         panel.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 3)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.appearance = NSAppearance(named: .darkAqua)

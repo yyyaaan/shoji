@@ -691,7 +691,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
         store.formChanged = { [weak self] in self?.syncIsland() }
         store.leftAsk = { [weak self] in self?.hachi.close() }
         store.summon = { [weak self] in if $0 == .ask { self?.askHachi() } else { self?.unfold($0) } }
-        store.away = { [weak self] in self?.away() }
+        store.away = { [weak self] in self?.away(left: false) }
         settings.onApply = { [weak self] in self?.applySettings() }
         NSApp.mainMenu = editMenu()
         // From Shoji's ⌘,. A dog Shoji had to start gets `--settings` instead.
@@ -745,11 +745,11 @@ final class DogBar: NSObject, NSApplicationDelegate {
             store.showDemo()
             switch demoStage {
             case .ask: askHachi()
-            case .translate: translate()
             case .ears: close()
             case let stage?: store.stage = stage
             case nil: break
             }
+            if CommandLine.arguments.contains("--fold") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.close() } }
         }
         #endif
     }
@@ -850,6 +850,10 @@ final class DogBar: NSObject, NSApplicationDelegate {
         if let screen, let notch = screen.notch {
             if noren == nil {
                 let noren = Noren(store: store, hachi: hachi)
+                // However the keyboard left a running command (a click, ⌘Tab, another Space), and until it is back.
+                NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: noren.panel, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { if self?.isAsking == true { self?.askLeft = true } }
+                }
                 NotificationCenter.default.addObserver(forName: NSWindow.didBecomeKeyNotification, object: noren.panel, queue: .main) { [weak self] _ in
                     MainActor.assumeIsolated { self?.askLeft = false }
                 }
@@ -902,11 +906,20 @@ final class DogBar: NSObject, NSApplicationDelegate {
     private var isAsking: Bool { store.stage == .ask && hachi.stage == .working }
 
     /// A click elsewhere or another Space closes what is open. Like Shoji's ⌘L it never stops a command, and the answer
-    /// to one left running waits in the island, which is on every Space, until you are back at it.
-    private func away() {
-        if isAsking { askLeft = true }
+    /// to one left running waits in the island, which is on every Space, until you are back at it. A press on the
+    /// island's own margin is no leaving: the keyboard stays.
+    private func away(left: Bool = true) {
+        if isAsking {
+            if left { askLeft = true }
+            return
+        }
         if askLeft && store.stage == .ask { return }
         close()
+    }
+
+    /// A command still running would outlive the dog and its time limit.
+    func applicationWillTerminate(_ notification: Notification) {
+        if noren != nil { hachi.close() }
     }
 
     /// Again on an open translation closes it; on a panel open without one, adds it.
@@ -915,7 +928,8 @@ final class DogBar: NSObject, NSApplicationDelegate {
         if isAsking { return NSSound.beep() }
         if isOpen && store.translation != nil { close(); return }
         if !isOpen { toggle(byHotKey: true) }
-        if noren?.isOpen == true { store.stage = .translate }
+        // An island left open for an answer gets the keyboard back with it.
+        if let noren, noren.isOpen { noren.open(.translate) }
         store.translateClipboard()
     }
 
@@ -1122,7 +1136,11 @@ final class DogBar: NSObject, NSApplicationDelegate {
     private func close() {
         panel.orderOut(nil)
         statusItem.button?.highlight(false)
-        if noren?.isOpen == true { noren?.fold() }
+        if noren?.isOpen == true {
+            noren?.fold()
+            // A Home tile narrows Reviews to its group; a folded island forgets that, or the dropdown would inherit it.
+            store.filter = [0, 1, 2]
+        }
         askLeft = false
         store.translation = nil
         monitors.forEach(NSEvent.removeMonitor)

@@ -4,7 +4,7 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 
 ## Status
 
-- **Released:** v0.16.1.
+- **Released:** v0.16.0. v0.16.1 (saved agent names, own PRs once in the dog) is merged but not published: its Release run found no runner for the DMG job; re-run it, or let v0.17.0 carry it.
 - **In progress (`noren-island`, v0.17.0):** Noren, the dog's island at a MacBook's notch, first part: the dog in the left ear, a near meeting's countdown in the right, a tray with today's modules in tabs, Translate and Ask Hachi (⌃⌥L from anywhere). Off until chosen in Settings › Dogbar › Show as; the dropdown stays, and is what a display without a notch gets. Merging publishes it; then the checks under Now. Threads in the island and peeks are Next.
 - **Blockers:** none.
 
@@ -22,7 +22,8 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 **Noren** (Settings › Dogbar › Show as › Island at the notch; `docs/dogbar.md` › Noren)
 - [ ] On the built-in display: the dog with its collar sits left of the notch and the menu bar dog is gone; a click on it or ⌃⌥D opens the tray, Esc, a click elsewhere, the dog again or a Space switch folds it, and the keyboard is back in the app you were in; the menus and status items beside the ears still take clicks; it shows over a full-screen app; folding doesn't flicker
 - [ ] Tabs and keys: ← → go around the tabs; 1 2 3 open Reviews with that group, ↓ from Home walks into it, ↩ opens a row; W, M and K open their tabs and again return Home; the memo edits (⌘V pastes) and Esc leaves it; C then a digit opens Chrome; a part switched off leaves its tab
-- [ ] ⌃⌥T in the island shows only the translation, ⌘C copies it; ⌃⌥L (or A, or the paw) asks Hachi: the reply lands under the field and a short one folds the island by itself, Esc stops a slow one, ↑ lists the same recent asks as Shoji's ⌘L; a click into another app or a Space switch while it runs leaves the island open, the answer waits there, and ⌃⌥L or a click on it brings the keyboard back; an ask that controls another app may ask for that once more, as the dog runs it
+- [ ] ⌃⌥T in the island shows only the translation, ⌘C copies it; ⌃⌥L (or A, or the paw) asks Hachi: the reply lands under the field and a short one folds the island by itself, Esc stops a slow one, ↑ lists the same recent asks as Shoji's ⌘L; a click into another app or a Space switch while it runs (or ⌘Tab) leaves the island open, a longer answer waits there, and ⌃⌥L or a click on it brings the keyboard back; an ask that controls another app may ask for that once more, as the dog runs it
+- [ ] VoiceOver and Full Keyboard Access reach the island's dog, tabs and buttons (a System Events script found its window but listed no buttons in it)
 - [ ] A near meeting: the countdown shows right of the notch from 20 minutes before, and over nothing you need there
 - [ ] With an external display: the menu bar dog and its dropdown are back for it, ⌃⌥D opens whichever belongs to the display the pointer is on; unplugging returns to the island alone; with the lid closed the dropdown is all there is. Back on Dropdown in Settings, everything is as before and ⌃⌥L is no longer taken
 
