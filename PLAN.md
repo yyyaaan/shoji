@@ -4,8 +4,8 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 
 ## Status
 
-- **Released:** v0.16.0. v0.16.1 is merged but unpublished (its Release run found no runner); v0.17.0 carries it.
-- **In progress (`noren-island`, v0.17.0):** Noren, the dog's island at the notch, now what a notch display shows (`docs/dogbar.md` › Noren). Merging publishes it, so its checks under Now come first: it was built from pictures of a demo, never driven by hand.
+- **Released:** v0.17.0 (Noren, the dog's island at the notch; it carries v0.16.1, which was never published).
+- **In progress (`noren-polish`, v0.17.1):** the island's Home lists the pending PRs, the paw sits left and Keys right, P opens Reviews, the dog can stay in the menu bar, and Ask Hachi's field asks for the keyboard a tick later and again whenever the island gets it back. That last one is unproven: the lost focus the user saw never showed in a demo driven without a click, with the old code either. Noren's checks under Now are the user's: it was built from pictures of a demo, never driven by hand.
 - **Blockers:** none.
 
 ## Tasks
@@ -24,6 +24,9 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 - [ ] Tabs and keys: ← → go around the tabs; 1 2 3 open Reviews with that group, ↓ from Home walks into it, ↩ opens a row; W, M and K open their tabs and again return Home; the memo edits (⌘V pastes) and Esc leaves it; C then a digit opens Chrome; a part switched off leaves its tab
 - [ ] ⌃⌥T shows only the translation, ⌘C copies it. ⌃⌥L (or A, or the paw) asks Hachi: a short reply folds the island by itself, Esc stops a slow one, ↑ lists the same recent asks as Shoji's; leaving while it runs (a click elsewhere, ⌘Tab, a Space switch) keeps the island open, the answer waits, and ⌃⌥L or a click on it brings the keyboard back; an ask that controls another app asks for that once more, naming Dogbar
 - [ ] ⌘L in Shoji on the notch display opens the island's field, and folding returns the keyboard to the pane you were in; ⌘L again closes it, or beeps while a command works; on a display without a notch, with the dog quit or with Dropdown chosen, ⌘L is Shoji's own field
+- [ ] Typing works at once, without a click, after ⌃⌥L from another app, after ⌘L in Shoji, after the paw, and after a reply that failed (the field is yours again); if it still doesn't, note which of these and what was in front
+- [ ] Home: the PRs waiting on you and your team show beside the tiles, a row opens its PR, and more than fit end in "n more", which opens Reviews; P opens Reviews with the whole list from any tab, again returns Home
+- [ ] Settings › Dogbar › Keep the dog in the menu bar: the dog and its countdown are back among the status items and the notch is bare; a click on that dog or ⌃⌥D grows the tray from the notch, the menus beside the notch keep their clicks, and switching it off brings the ears back at once
 - [ ] VoiceOver and Full Keyboard Access reach the island's dog, tabs and buttons (a System Events script listed none)
 - [ ] A near meeting: the countdown shows right of the notch from 20 minutes before, and over nothing you need there
 - [ ] An external display has the menu bar dog and its dropdown, and ⌃⌥D opens whichever belongs to the display the pointer is on; unplugged, the island alone; lid closed, the dropdown alone. With Dropdown chosen in Settings everything is as before and ⌃⌥L is free
@@ -71,6 +74,7 @@ The user's wishes, recorded as they come.
 - [ ] Ask Hachi: example asks as hints in the empty field, from the user's own command or a setting, never built in (the repo is public)
 
 **Noren** (built so far: `docs/dogbar.md` › Noren). Settled: go-to only, no Approve or Deny, until Allow once is decided with the Hub; peeks replace Shoji's notifications only while the island shows; nothing is dropped on it.
+- [ ] Maybe: a digit after P opens that PR, as C's digit opens a Chrome profile
 - [ ] Thread feed: Shoji tells the dog its threads' names and statuses on each status change, the dog sends back a go-to; the right ear shows the most urgent (a meeting within 2 minutes, else needs you, else the countdown, else unseen finishes, else working), plus a Threads tile and tab. Status is still set only in `ThreadStore`. Through a file in the support folder, since a distributed notification would show names and agents' questions to any local process; the dog checks that Shoji runs before trusting it
 - [ ] Peeks: one line under the notch for about four seconds (needs you, finished, meeting in 2 minutes, review asked, a Hachi reply that came after the island folded), never taking the keyboard, each with its switch; held back while a calendar meeting runs; still with Reduce Motion
 - [ ] Hover after a short dwell opens the tray: a setting, off at first

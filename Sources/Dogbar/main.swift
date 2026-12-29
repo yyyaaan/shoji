@@ -840,6 +840,8 @@ final class DogBar: NSObject, NSApplicationDelegate {
     }
 
     private func setHotKey(_ index: Int, on: Bool) {
+        // A demo is for pictures: the keys stay the installed dog's.
+        if isDemo { return }
         if on, hotKeys[index] == nil {
             RegisterEventHotKey(hotKeyCodes[index], hotKeyModifiers, EventHotKeyID(signature: OSType(0x646F6762), id: UInt32(index + 1)),
                                 GetApplicationEventTarget(), 0, &hotKeys[index])
@@ -874,13 +876,14 @@ final class DogBar: NSObject, NSApplicationDelegate {
             noren.hide()
             self.noren = nil
         }
-        statusItem.isVisible = noren == nil || NSScreen.screens.contains { $0.notch == nil }
+        statusItem.isVisible = noren == nil || store.dogInBar || NSScreen.screens.contains { $0.notch == nil }
         setHotKey(2, on: noren != nil)
     }
 
     /// From the shortcut, the island opens where the pointer is on its display, or where there is no menu bar dog to open under.
+    /// A click on a dog kept in the menu bar opens it too, on that display.
     private var opensIsland: Bool {
-        guard let noren, openedByHotKey else { return false }
+        guard let noren, openedByHotKey || store.dogInBar else { return false }
         return !statusItem.isVisible || noren.screen.map { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } == true
     }
 
@@ -1021,9 +1024,17 @@ final class DogBar: NSObject, NSApplicationDelegate {
             store.filter = [Int(key)! - 1]
             store.stage = .tray(.reviews)
         // A tab switched off takes its key with it, rather than leaving it to the dropdown's sections.
-        case (_, "w"), (_, "m"), (_, "k"):
-            let to: NorenTab = key.lowercased() == "w" ? .worktrees : key.lowercased() == "m" ? .memo : .keys
-            if store.tabs.contains(to) { store.stage = .tray(tab == to ? .home : to) }
+        case (_, "w"), (_, "m"), (_, "k"), (_, "p"):
+            let to: NorenTab = switch key.lowercased() {
+            case "w": .worktrees
+            case "m": .memo
+            case "k": .keys
+            default: .reviews
+            }
+            guard store.tabs.contains(to) else { break }
+            // P is the whole list, whatever a Home tile narrowed it to.
+            if to == .reviews && tab != .reviews { store.filter = [0, 1, 2] }
+            store.stage = .tray(tab == to ? .home : to)
         case (_, "a"): askHachi()
         default: return nil
         }
