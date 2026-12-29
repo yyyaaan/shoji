@@ -11,10 +11,21 @@ extension DogForm {
         set { UserDefaults.standard.set(newValue.rawValue, forKey: key) }
     }
 
-    /// With the island: the dog stays among the menu bar's status items and the notch is bare until the tray opens.
-    static var dogInBar: Bool {
-        get { UserDefaults.standard.bool(forKey: "dogInMenuBar") }
-        set { UserDefaults.standard.set(newValue, forKey: "dogInMenuBar") }
+}
+
+extension DogPlace {
+    var name: String {
+        switch self {
+        case .left: "Left of the notch"
+        case .right: "Right of the notch"
+        case .menuBar: "In the menu bar"
+        }
+    }
+
+    static var current: DogPlace {
+        // `dogInMenuBar` was v0.17.1's switch for the third place.
+        get { DogPlace(saved: UserDefaults.standard.string(forKey: "dogPlace"), inMenuBar: UserDefaults.standard.bool(forKey: "dogInMenuBar")) }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: "dogPlace") }
     }
 }
 
@@ -139,19 +150,23 @@ struct NorenView: View {
     }
 
     private var isWorking: Bool { s.stage == .ask && hachi.stage == .working }
+    private var dogOnRight: Bool { s.dogPlace == .right }
 
     private var shape: NorenShape {
-        s.stage.isOpen ? .open(drop: min(contentHeight, maxDrop)) : s.dogInBar ? .bare : .ears(countdownWidth: countdown?.size.width)
+        s.stage.isOpen ? .open(drop: min(contentHeight, maxDrop))
+            : s.dogInBar ? .bare : .ears(countdownWidth: countdown?.size.width, dogOnRight: dogOnRight)
     }
 
     var body: some View {
         let shape = shape, isOpen = s.stage.isOpen
         let outline = NorenOutline(radius: isOpen ? 22 : 10)
+        // The dog rides the island's outer edge as it grows, the countdown stays at the notch.
+        let hold: Alignment = dogOnRight ? .trailing : .leading
         VStack(spacing: 0) {
             HStack(spacing: 0) {
-                leftWing.frame(width: shape.left, alignment: .leading).clipped()
+                leftWing.frame(width: shape.left, alignment: hold).clipped()
                 Color.clear.frame(width: notch.width)
-                rightWing.frame(width: shape.right, alignment: .leading).clipped()
+                rightWing.frame(width: shape.right, alignment: hold).clipped()
             }
             .frame(height: notch.height)
             if isOpen {
@@ -207,28 +222,46 @@ struct NorenView: View {
         .accessibilityHidden(true)
     }
 
-    /// The dog with its collar, as in the menu bar; the tabs and Ask Hachi follow once open.
+    /// The dog with its collar, as in the menu bar.
+    private var dog: some View {
+        Button { s.stage.isOpen ? s.dismiss() : s.summon(.tray(.home)) } label: {
+            Group {
+                if s.error != nil {
+                    Image(systemName: "exclamationmark.circle").font(.system(size: 15, weight: .semibold))
+                } else {
+                    Dog(height: 19, collar: s.collar)
+                }
+            }
+            .frame(width: NorenShape.ear, height: notch.height)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dogbar")
+        .help(s.error ?? "Dogbar (⌃⌥D)")
+    }
+
+    /// A near meeting's countdown, in the ear across from the dog.
+    @ViewBuilder private var countdownMark: some View {
+        if let countdown {
+            Image(nsImage: countdown).padding(.horizontal, 10)
+                .accessibilityLabel(s.meeting.map { "\($0.title) in \(untilText($0.start))" } ?? "")
+        }
+    }
+
+    /// Once open, the tabs and Ask Hachi, after the dog when it is on this side.
     private var leftWing: some View {
         HStack(spacing: 2) {
-            Button { s.stage.isOpen ? s.dismiss() : s.summon(.tray(.home)) } label: {
-                Group {
-                    if s.error != nil {
-                        Image(systemName: "exclamationmark.circle").font(.system(size: 15, weight: .semibold))
-                    } else {
-                        Dog(height: 19, collar: s.collar)
-                    }
-                }
-                .frame(width: NorenShape.ear, height: notch.height)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Dogbar")
-            .help(s.error ?? "Dogbar (⌃⌥D)")
+            if !dogOnRight { dog }
             if s.stage.isOpen {
                 ForEach(s.tabs.filter { $0 != .keys }, id: \.self) { tabButton($0) }
                 WingButton(symbol: "pawprint.fill", isOn: s.stage == .ask, help: "Ask Hachi (A, ⌃⌥L)") { s.summon(.ask) }
             }
+            if dogOnRight {
+                if s.stage.isOpen { Spacer(minLength: 0) }
+                countdownMark
+            }
         }
+        .padding(.leading, dogOnRight && s.stage.isOpen ? 8 : 0)
     }
 
     private func tabButton(_ tab: NorenTab) -> some View {
@@ -237,13 +270,10 @@ struct NorenView: View {
             .disabled(isWorking)
     }
 
-    /// A near meeting's countdown beside the notch; once open, Keys and the dropdown's footer.
+    /// Once open, Keys and the dropdown's footer, before the dog when it is on this side.
     private var rightWing: some View {
         HStack(spacing: 2) {
-            if let countdown {
-                Image(nsImage: countdown).padding(.horizontal, 10)
-                    .accessibilityLabel(s.meeting.map { "\($0.title) in \(untilText($0.start))" } ?? "")
-            }
+            if !dogOnRight { countdownMark }
             if s.stage.isOpen {
                 Spacer(minLength: 0)
                 if s.showActions {
@@ -265,8 +295,9 @@ struct NorenView: View {
                 }
                 WingButton(symbol: "ellipsis", isOn: s.showActions, help: "Settings, refresh, quit") { s.showActions.toggle() }
             }
+            if dogOnRight { dog }
         }
-        .padding(.trailing, s.stage.isOpen ? 8 : 0)
+        .padding(.trailing, !dogOnRight && s.stage.isOpen ? 8 : 0)
     }
 
     @ViewBuilder private var content: some View {

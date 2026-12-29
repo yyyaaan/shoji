@@ -42,10 +42,10 @@ Shoji is deliberately not an editor, a diff viewer or an agent client. It never 
 
 ## Dogbar, the dog at the notch
 
-<p align="center"><img src="docs/images/noren.png" width="820" alt="Noren with invented data, three views of the screen's top edge: at rest, the dog with an amber collar left of the notch and paw prints counting down to a meeting right of it; open on Home, a black tray with Linear, review and meeting tiles, the pull requests waiting for a review, and an aurora of colour along its edge; open on Reviews, the pull request list"></p>
+<p align="center"><img src="docs/images/noren.png" width="820" alt="Noren with invented data, three views of the screen's top edge: at rest, the dog with an amber collar left of the notch and paw prints counting down to a meeting right of it; open on Home, a black tray with Linear, review and meeting tiles, a memo card and an aurora of colour along its edge; open on Reviews, the pull request list, each row ending with the lines it changes"></p>
 
 - **A collar for your reviews.** Amber when a PR waits on you, green when it waits on your team, none when the queue is clear. Paw prints, a filling bone or a rolling ball count down the last 20 minutes to your next meeting.
-- **An island at the notch.** On a MacBook the dog sits beside the notch. A click, or ⌃⌥D from anywhere, grows a black tray from it, an aurora along its edge, with a tab for each thing it holds. If you'd rather keep the dog in the menu bar, the notch stays bare until then.
+- **An island at the notch.** On a MacBook the dog sits beside the notch. A click, or ⌃⌥D from anywhere, grows a black tray from it, an aurora along its edge, with a tab for each thing it holds. The dog sits left or right of the notch, or stays in the menu bar, the notch bare until then.
 - **What it holds.** Your review queue with filters and approval at a glance, Linear's inbox and assigned work, the next meeting, your worktrees (opened in Zed or VS Code), the branches your clones are on, a memo that is also Shoji's scratchpad (⇧⌘K), and Shoji itself (S). A PR leaves the queue when it's approved, by you or a teammate; a comment or requested changes keep it there.
 - **⌃⌥L asks Hachi from any app,** in the island, with the command you set for ⌘L; in Shoji, ⌘L opens it there too.
 - **⌃⌥T translates the clipboard** into English on your Mac with Apple's translation, offline; Google's translation only when you click for it.

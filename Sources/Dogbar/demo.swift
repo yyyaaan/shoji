@@ -26,15 +26,15 @@ let demoStage: NorenStage? = nil
 #if DEBUG
 extension Store {
     func showDemo() {
-        func pr(_ repo: String, _ number: Int, _ title: String, _ decision: String? = nil) -> PR {
-            PR(repo: "acme/\(repo)", number: number, title: title, url: "https://github.com", reviewDecision: decision)
+        func pr(_ repo: String, _ number: Int, _ title: String, _ added: Int, _ removed: Int, _ decision: String? = nil) -> PR {
+            PR(repo: "acme/\(repo)", number: number, title: title, url: "https://github.com", reviewDecision: decision, additions: added, deletions: removed)
         }
         groups = [
-            [pr("acme-web", 1287, "Retry failed billing webhooks with backoff"), pr("acme-api", 642, "Paginate the search endpoint")],
-            [pr("acme-web", 1290, "Dark mode for the settings page"), pr("design-tokens", 88, "A new spacing scale"),
-             pr("acme-web", 1279, "Bump Next.js to 16")],
-            [pr("acme-web", 1284, "Login redirect keeps the return URL", "APPROVED"),
-             pr("acme-api", 637, "Rate limit the export job", "CHANGES_REQUESTED")],
+            [pr("acme-web", 1287, "Retry failed billing webhooks with backoff", 214, 37), pr("acme-api", 642, "Paginate the search endpoint", 96, 12)],
+            [pr("acme-web", 1290, "Dark mode for the settings page", 482, 119), pr("design-tokens", 88, "A new spacing scale", 58, 41),
+             pr("acme-web", 1279, "Bump Next.js to 16", 1204, 987)],
+            [pr("acme-web", 1284, "Login redirect keeps the return URL", 23, 4, "APPROVED"),
+             pr("acme-api", 637, "Rate limit the export job", 147, 9, "CHANGES_REQUESTED")],
         ]
         error = nil
         githubConnected = true

@@ -13,13 +13,22 @@ enum NorenTab: Int, CaseIterable {
 }
 
 enum NorenStage: Equatable {
-    /// At rest: the dog beside the camera, a countdown on the other side when a meeting is near.
+    /// At rest: the dog beside the camera, on the side the user chose, a countdown on the other when a meeting is near.
     case ears
     case tray(NorenTab)
     case translate
     case ask
 
     var isOpen: Bool { self != .ears }
+}
+
+/// Where the dog rests with the island: in an ear beside the notch, or among the menu bar's status items, the notch bare.
+enum DogPlace: String, CaseIterable {
+    case left, right, menuBar
+
+    init(saved: String?, inMenuBar: Bool) {
+        self = saved.flatMap(DogPlace.init(rawValue:)) ?? (inMenuBar ? .menuBar : .left)
+    }
 }
 
 /// The island around the notch: how far it reaches to each side of it, and below.
@@ -35,9 +44,10 @@ struct NorenShape: Equatable {
     /// Room for the spring to overshoot while the island changes size, and for the glow of its edge.
     static let slack: CGFloat = 20
 
-    /// Resting: the right ear only opens for a countdown, so it never covers status items for nothing.
-    static func ears(countdownWidth: CGFloat?) -> NorenShape {
-        NorenShape(left: ear, right: countdownWidth.map { $0 + 20 } ?? 0, drop: 0)
+    /// Resting: the ear across from the dog only opens for a countdown, so it covers nothing of the menu bar for nothing.
+    static func ears(countdownWidth: CGFloat?, dogOnRight: Bool = false) -> NorenShape {
+        let other = countdownWidth.map { $0 + 20 } ?? 0
+        return NorenShape(left: dogOnRight ? other : ear, right: dogOnRight ? ear : other, drop: 0)
     }
 
     /// Resting with the dog kept in the menu bar: the notch alone.
@@ -51,11 +61,6 @@ struct NorenShape: Equatable {
     func union(_ other: NorenShape) -> NorenShape {
         NorenShape(left: max(left, other.left), right: max(right, other.right), drop: max(drop, other.drop))
     }
-}
-
-/// How many of `count` rows show in room for `capacity`: all of them, or one fewer, leaving the last row to count the rest.
-func rowsShown(of count: Int, capacity: Int) -> Int {
-    count <= capacity ? count : max(capacity - 1, 0)
 }
 
 /// The notch of a display, in screen coordinates (origin bottom left).
