@@ -854,7 +854,7 @@ struct PanelView: View {
                     .layoutPriority(1)
                 Text(verbatim: row.pr.title).lineLimit(1).truncationMode(.tail)
                 // The island has the width for the lines it changes; the dropdown keeps them for the tooltip.
-                if tab != nil, let added = row.pr.additions, let removed = row.pr.deletions {
+                if tab != nil, let added = row.pr.additions, let removed = row.pr.deletions, added + removed > 0 {
                     Spacer(minLength: 4)
                     HStack(spacing: 5) {
                         Text(verbatim: "+\(added)").foregroundStyle(Color.green.opacity(0.75))

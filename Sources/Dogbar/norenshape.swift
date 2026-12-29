@@ -25,6 +25,10 @@ enum NorenStage: Equatable {
 /// Where the dog rests with the island: in an ear beside the notch, or among the menu bar's status items, the notch bare.
 enum DogPlace: String, CaseIterable {
     case left, right, menuBar
+
+    init(saved: String?, inMenuBar: Bool) {
+        self = saved.flatMap(DogPlace.init(rawValue:)) ?? (inMenuBar ? .menuBar : .left)
+    }
 }
 
 /// The island around the notch: how far it reaches to each side of it, and below.

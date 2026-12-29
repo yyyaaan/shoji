@@ -40,6 +40,14 @@ struct NorenTests {
         #expect(DogForm(saved: "something newer") == .island)
     }
 
+    @Test func theDogRestsLeftUntilAnotherPlaceIsChosen() {
+        #expect(DogPlace(saved: nil, inMenuBar: false) == .left)
+        #expect(DogPlace(saved: "right", inMenuBar: false) == .right)
+        // The switch v0.17.1 had counts until a place is saved.
+        #expect(DogPlace(saved: nil, inMenuBar: true) == .menuBar)
+        #expect(DogPlace(saved: "left", inMenuBar: true) == .left)
+    }
+
     @Test func arrowsGoAroundTheTabsThatShow() {
         let shown: [NorenTab] = [.home, .reviews, .keys]
         #expect(NorenTab.home.next(1, among: shown) == .reviews)

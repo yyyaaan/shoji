@@ -23,9 +23,9 @@ struct PR {
     var chipText: String {
         shortName.lowercased() == primaryRepo ? "\(number)" : "\(shortName) \(number)"
     }
-    /// "+123 −12", the lines it changes.
+    /// "+123 −12", the lines it changes; nil while GitHub has counted none.
     var sizeText: String? {
-        guard let additions, let deletions else { return nil }
+        guard let additions, let deletions, additions + deletions > 0 else { return nil }
         return "+\(additions) −\(deletions)"
     }
     var approvalFill: NSColor? {
@@ -215,8 +215,12 @@ func fetchPRs(_ completion: @escaping @Sendable ([[PR]]?, String?) -> Void) {
         guard let data, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             return completion(nil, "Unreadable response")
         }
-        // Without the members or the reviewed PRs the open requests still count, so those errors don't fail the fetch.
-        let errors = (json["errors"] as? [[String: Any]] ?? []).filter { !["members", "involved"].contains(($0["path"] as? [Any])?.first as? String) }
+        // Without the members or the reviewed PRs the open requests still count, so those errors don't fail the fetch;
+        // neither does a PR whose size GitHub can't tell, which only leaves that PR out.
+        let errors = (json["errors"] as? [[String: Any]] ?? []).filter {
+            let path = $0["path"] as? [Any]
+            return !["members", "involved"].contains(path?.first as? String) && !["additions", "deletions"].contains(path?.last as? String)
+        }
         if let message = errors.first?["message"] as? String { return completion(nil, message) }
         guard let payload = json["data"] as? [String: Any] else { return completion(nil, "No data in response") }
 

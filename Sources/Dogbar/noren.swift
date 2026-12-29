@@ -23,7 +23,8 @@ extension DogPlace {
     }
 
     static var current: DogPlace {
-        get { UserDefaults.standard.string(forKey: "dogPlace").flatMap(DogPlace.init) ?? .left }
+        // `dogInMenuBar` was v0.17.1's switch for the third place.
+        get { DogPlace(saved: UserDefaults.standard.string(forKey: "dogPlace"), inMenuBar: UserDefaults.standard.bool(forKey: "dogInMenuBar")) }
         set { UserDefaults.standard.set(newValue.rawValue, forKey: "dogPlace") }
     }
 }
