@@ -1,5 +1,6 @@
 import CoreGraphics
 import Testing
+@testable import Shoji
 
 /// Noren, the dog's island: where its window goes around a notch.
 struct NorenTests {
@@ -25,8 +26,14 @@ struct NorenTests {
         #expect(notch.frame(for: open) == CGRect(x: 532, y: 991, width: 736, height: 178))
         // Between two shapes the window holds both.
         let both = NorenShape.ears(countdownWidth: 26).union(open.loose)
-        #expect(both == NorenShape(left: 266, right: 266, drop: 156))
+        #expect(both == NorenShape(left: 270, right: 270, drop: 160))
         #expect(open.union(.ears(countdownWidth: nil)) == open)
+    }
+
+    @Test func theIslandIsTheFormUntilTheDropdownIsChosen() {
+        #expect(DogForm(saved: nil) == .island)
+        #expect(DogForm(saved: "dropdown") == .dropdown)
+        #expect(DogForm(saved: "something newer") == .island)
     }
 
     @Test func arrowsGoAroundTheTabsThatShow() {

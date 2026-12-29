@@ -3,18 +3,12 @@ import SwiftUI
 
 /// Noren, the island: the dog's modules in a black tray that grows from a MacBook's notch, the dog itself in the ear beside it.
 
-/// How the dog shows what it holds.
-enum DogForm: String, CaseIterable {
-    /// The panel under the menu bar dog.
-    case dropdown
-    /// Noren, on a display with a notch; the others keep the dropdown.
-    case island
-
+extension DogForm {
     var name: String { self == .dropdown ? "Dropdown under the menu bar dog" : "Island at the notch" }
 
     static var current: DogForm {
-        get { UserDefaults.standard.string(forKey: "form").flatMap(DogForm.init) ?? .dropdown }
-        set { UserDefaults.standard.set(newValue.rawValue, forKey: "form") }
+        get { DogForm(saved: UserDefaults.standard.string(forKey: key)) }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: key) }
     }
 }
 
@@ -64,6 +58,8 @@ extension NorenTab {
 /// The island's edge: flared into the screen's top edge as the notch is, round below.
 struct NorenOutline: Shape {
     var radius: CGFloat
+    /// Without the top, which is the screen's edge: the line to stroke.
+    var skipsTop = false
     var animatableData: CGFloat {
         get { radius }
         set { radius = newValue }
@@ -80,7 +76,7 @@ struct NorenOutline: Shape {
         path.addQuadCurve(to: CGPoint(x: rect.maxX - s, y: rect.maxY - r), control: CGPoint(x: rect.maxX - s, y: rect.maxY))
         path.addLine(to: CGPoint(x: rect.maxX - s, y: rect.minY + s))
         path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.minY), control: CGPoint(x: rect.maxX - s, y: rect.minY))
-        path.closeSubpath()
+        if !skipsTop { path.closeSubpath() }
         return path
     }
 }
@@ -126,6 +122,10 @@ struct NorenView: View {
     /// The island's shape whenever it changes, for the window to hold.
     let onShape: (NorenShape) -> Void
     @State private var contentHeight: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private static let auroraColors = [(1, 0.42, 0.55), (1, 0.7, 0.36), (0.31, 0.88, 0.72), (0.36, 0.61, 1), (0.77, 0.48, 1), (1, 0.42, 0.55)]
+        .map { Color(red: $0.0, green: $0.1, blue: $0.2) }
 
     private var countdown: NSImage? {
         guard Part.calendar.isOn, let meeting = s.meeting else { return nil }
@@ -171,6 +171,7 @@ struct NorenView: View {
         .padding(.horizontal, NorenShape.shoulder)
         .background(outline.fill(.black))
         .clipShape(outline)
+        .background { aurora(radius: outline.radius, isOn: isOpen) }
         .offset(x: (shape.right - shape.left) / 2)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // No bounce on the way back: an ear narrower than its mark for a moment would blink it.
@@ -179,6 +180,23 @@ struct NorenView: View {
         .foregroundStyle(ink.title, ink.detail, ink.hint)
         .environment(\.onIsland, true)
         .environment(\.colorScheme, .dark)
+    }
+
+    /// The open island's edge, behind its black: without one it melts into a dark window. The ears stay bare, as the
+    /// notch is, and their window has no room around them that wouldn't take the menu bar's clicks.
+    private func aurora(radius: CGFloat, isOn: Bool) -> some View {
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !isOn || reduceMotion)) { time in
+            let edge = NorenOutline(radius: radius, skipsTop: true)
+            let turn = Angle.degrees(time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 12) * 30)
+            let light = AngularGradient(colors: Self.auroraColors, center: .center, angle: turn)
+            ZStack {
+                // Inside the window's slack around the island.
+                edge.stroke(light, lineWidth: 5).blur(radius: 5).opacity(0.7)
+                edge.stroke(light, lineWidth: 1.5)
+            }
+        }
+        .opacity(isOn ? 1 : 0)
+        .accessibilityHidden(true)
     }
 
     /// The dog with its collar, as in the menu bar; the tabs follow once open.

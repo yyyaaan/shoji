@@ -686,17 +686,25 @@ final class DogBar: NSObject, NSApplicationDelegate {
         // Open on mouse-down, as a real menu does.
         statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
         store.onChange = { [weak self] in self?.render() }
-        store.dismiss = { [weak self] in self?.close() }
+        store.dismiss = { [weak self] in self?.shut() }
         store.openSettings = { [weak self] in self?.showSettings($0) }
         store.formChanged = { [weak self] in self?.syncIsland() }
         store.leftAsk = { [weak self] in self?.hachi.close() }
         store.summon = { [weak self] in if $0 == .ask { self?.askHachi() } else { self?.unfold($0) } }
-        store.away = { [weak self] in self?.away(left: false) }
+        store.away = { [weak self] in self?.away() }
         settings.onApply = { [weak self] in self?.applySettings() }
         NSApp.mainMenu = editMenu()
         // From Shoji's ⌘,. A dog Shoji had to start gets `--settings` instead.
         DistributedNotificationCenter.default().addObserver(forName: .init("dev.dogbar.openSettings"), object: Bundle.main.bundleIdentifier, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.showSettings(.shoji) }
+        }
+        // Shoji's ⌘L. Only an island that shows answers, so Shoji opens its own field when nothing comes back.
+        DistributedNotificationCenter.default().addObserver(forName: DogForm.ask, object: Bundle.main.bundleIdentifier, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.noren != nil, !isDemo else { return }
+                DistributedNotificationCenter.default().postNotificationName(DogForm.askTaken, object: shojiID, deliverImmediately: true)
+                self.askHachi()
+            }
         }
         if CommandLine.arguments.contains("--settings") { DispatchQueue.main.async { self.showSettings(.shoji) } }
         render()
@@ -846,7 +854,8 @@ final class DogBar: NSObject, NSApplicationDelegate {
     /// The island shows while it is chosen and a display has a notch. The menu bar dog stays for any display without one,
     /// and ⌃⌥L is only the dog's while there is an island to ask in.
     private func syncIsland() {
-        let screen = store.form == .island || demoStage != nil ? NSScreen.screens.first { $0.notch != nil } : nil
+        // A demo shows the island only when asked for one, whatever the setting.
+        let screen = (isDemo ? demoStage != nil : store.form == .island) ? NSScreen.screens.first { $0.notch != nil } : nil
         if let screen, let notch = screen.notch {
             if noren == nil {
                 let noren = Noren(store: store, hachi: hachi)
@@ -880,7 +889,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
         guard let noren else { return NSSound.beep() }
         if store.stage == .ask {
             // Left for another app meanwhile, the shortcut returns to it, as ⌘L does in Shoji.
-            if noren.panel.isKeyWindow && !askLeft || isDemo { return close() }
+            if noren.panel.isKeyWindow && !askLeft || isDemo { return shut() }
             askLeft = false
             noren.open(.ask)
             return
@@ -905,16 +914,17 @@ final class DogBar: NSObject, NSApplicationDelegate {
     private var isOpen: Bool { panel.isVisible || noren?.isOpen == true }
     private var isAsking: Bool { store.stage == .ask && hachi.stage == .working }
 
-    /// A click elsewhere or another Space closes what is open. Like Shoji's ⌘L it never stops a command, and the answer
-    /// to one left running waits in the island, which is on every Space, until you are back at it. A press on the
-    /// island's own margin is no leaving: the keyboard stays.
-    private func away(left: Bool = true) {
-        if isAsking {
-            if left { askLeft = true }
-            return
-        }
-        if askLeft && store.stage == .ask { return }
+    /// A click elsewhere or another Space closes what is open, but never stops a command, and the answer to one left
+    /// running waits in the island, which is on every Space, until you are back at it. Whether it was left is the
+    /// keyboard's to say (`askLeft`): a Space switch or a press on the island's margin may leave it where it is.
+    private func away() {
+        if isAsking || askLeft && store.stage == .ask { return }
         close()
+    }
+
+    /// Closing by the dog, its keys or a button: not while a command works, which only Esc stops.
+    private func shut() {
+        if isAsking { NSSound.beep() } else { close() }
     }
 
     /// A command still running would outlive the dog and its time limit.
@@ -936,7 +946,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
     @objc private func dogClicked() { toggle(byHotKey: false) }
 
     func toggle(byHotKey: Bool) {
-        if isOpen { close(); return }
+        if isOpen { shut(); return }
         openedByHotKey = byHotKey
         if opensIsland { return unfold(.tray(.home)) }
         reload()
@@ -986,6 +996,12 @@ final class DogBar: NSObject, NSApplicationDelegate {
     private func islandKey(_ event: NSEvent) -> Bool? {
         let key = event.charactersIgnoringModifiers ?? ""
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask).subtracting(.capsLock)
+        // Shoji's key reaches the dog while the island has the keyboard: it closes what it opened.
+        if flags == .command, key.lowercased() == "l" {
+            // The press that opened it from Shoji repeats into the island while held.
+            if !event.isARepeat { askHachi() }
+            return true
+        }
         if store.stage == .ask {
             // While an input method composes, its keys (Esc cancels) are its own.
             if (noren?.panel.firstResponder as? NSTextInputClient)?.hasMarkedText() == true { return false }

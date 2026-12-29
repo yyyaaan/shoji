@@ -333,7 +333,7 @@ struct SettingsView: View {
             } footer: {
                 if s.form == .island {
                     Text(NSScreen.screens.contains { $0.notch != nil }
-                         ? "The dog sits beside the notch; click it or press ⌃⌥D, and ⌃⌥L asks Hachi from anywhere. A display without a notch keeps the menu bar dog and its dropdown."
+                         ? "The dog sits beside the notch; click it or press ⌃⌥D, and ⌃⌥L asks Hachi from anywhere, as Shoji's ⌘L does on this display. A display without a notch keeps the menu bar dog and its dropdown."
                          : "No display here has a notch, so the dropdown stays.")
                         .foregroundStyle(.secondary)
                 }

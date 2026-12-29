@@ -32,8 +32,8 @@ struct NorenShape: Equatable {
     static let shoulder: CGFloat = 8
     static let ear: CGFloat = 46
     static let wing: CGFloat = 250
-    /// Room for the spring to overshoot while the island changes size.
-    static let slack: CGFloat = 16
+    /// Room for the spring to overshoot while the island changes size, and for the glow of its edge.
+    static let slack: CGFloat = 20
 
     /// Resting: the right ear only opens for a countdown, so it never covers status items for nothing.
     static func ears(countdownWidth: CGFloat?) -> NorenShape {

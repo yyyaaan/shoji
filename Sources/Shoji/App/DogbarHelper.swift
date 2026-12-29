@@ -6,6 +6,7 @@ enum DogbarHelper {
     static let bundleURL = Bundle.main.bundleURL.appending(path: "Contents/Library/LoginItems/Dogbar.app", directoryHint: .isDirectory)
     private static var dogID: String? { Bundle(url: bundleURL)?.bundleIdentifier }
     private static var quitsDog = false
+    private static var askPending = false
 
     static func start() {
         listenForQuitAll()
@@ -66,6 +67,33 @@ enum DogbarHelper {
             NSApp.yieldActivation(toApplicationWithBundleIdentifier: dogID)
             DistributedNotificationCenter.default().postNotificationName(.init("dev.dogbar.openSettings"), object: dogID, deliverImmediately: true)
         }
+    }
+
+    /// ⌘L belongs to the island while it shows on the window's display. Only the dog knows that it does, so it
+    /// answers when it took the key; `otherwise` (Shoji's own field) runs when it can't have, or didn't in time.
+    static func askHachi(from window: NSWindow?, otherwise: @escaping @MainActor () -> Void) {
+        guard !askPending else { return }
+        guard let dogID, (window?.screen?.safeAreaInsets.top ?? 0) > 0,
+              !NSRunningApplication.runningApplications(withBundleIdentifier: dogID).isEmpty,
+              let defaults = UserDefaults(suiteName: dogID)
+        else { return otherwise() }
+        // The dog's Settings wrote it, in another process.
+        defaults.synchronize()
+        guard DogForm(saved: defaults.string(forKey: DogForm.key)) == .island else { return otherwise() }
+        let center = DistributedNotificationCenter.default()
+        let once = Once()
+        let settle: @MainActor (Bool) -> Void = { taken in
+            guard askPending else { return }
+            askPending = false
+            if let observer = once.observer { center.removeObserver(observer) }
+            if !taken { otherwise() }
+        }
+        askPending = true
+        once.observer = center.addObserver(forName: DogForm.askTaken, object: Bundle.main.bundleIdentifier, queue: .main) { _ in
+            MainActor.assumeIsolated { settle(true) }
+        }
+        center.postNotificationName(DogForm.ask, object: dogID, deliverImmediately: true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { settle(false) }
     }
 
     /// The dog's Quit: Shoji quits as usual (asking when busy) and takes the dog only if it does.

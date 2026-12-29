@@ -78,7 +78,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Dogbar
         INFOPLIST_KEY_LSUIElement: YES
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Dogbar shows your next meeting and how long until it starts.
-        INFOPLIST_KEY_NSAppleEventsUsageDescription: Dogbar asks Finder for a new window when you press F.
+        INFOPLIST_KEY_NSAppleEventsUsageDescription: Dogbar asks Finder for a new window when you press F. The command Ask Hachi runs from its island may control other apps.
         ENABLE_APP_SANDBOX: NO
         SKIP_INSTALL: YES
       configs:
