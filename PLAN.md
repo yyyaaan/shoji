@@ -73,13 +73,7 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 
 ### Next
 The user's wishes, recorded as they come.
-- [ ] Ask Hachi: example asks as hints in the empty field, from the user's own command or a setting, never built in (the repo is public)
-
-**Noren** (built so far: `docs/dogbar.md` › Noren). Settled: go-to only, no Approve or Deny, until Allow once is decided with the Hub; peeks replace Shoji's notifications only while the island shows; nothing is dropped on it.
-- [ ] Maybe: a digit after P opens that PR, as C's digit opens a Chrome profile
-- [ ] Thread feed: Shoji tells the dog its threads' names and statuses on each status change, the dog sends back a go-to; the right ear shows the most urgent (a meeting within 2 minutes, else needs you, else the countdown, else unseen finishes, else working), plus a Threads tile and tab. Status is still set only in `ThreadStore`. Through a file in the support folder, since a distributed notification would show names and agents' questions to any local process; the dog checks that Shoji runs before trusting it
-- [ ] Peeks: one line under the notch for about four seconds (needs you, finished, meeting in 2 minutes, review asked, a Hachi reply that came after the island folded), never taking the keyboard, each with its switch; held back while a calendar meeting runs; still with Reduce Motion
-- [ ] Hover after a short dwell opens the tray: a setting, off at first
+Nothing waiting.
 
 ### Later
 - [ ] Hub: a running command's listening ports (libproc on the shell's children) with Open in Browser
@@ -256,4 +250,3 @@ Run by hand with Claude Code in Shoji after every SwiftTerm bump (AGENTS invaria
 ## Open questions
 
 - **Performance:** how many live terminal views before it matters? Keep only SwiftTerm's headless `Terminal` for hidden threads?
-- **Noren beyond the dog's modules:** answering an agent from it (Deny / Approve) is invariant 6 and belongs with the parked Allow once; dropping a file on it for a chosen thread is new ground for the dog.
