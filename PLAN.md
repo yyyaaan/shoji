@@ -4,8 +4,8 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 
 ## Status
 
-- **Released:** v0.15.0.
-- **In progress (`open-with`, v0.16.0):** the user picks what a click on the meeting tile and on a .md link opens, and after how many days an unused agent sleeps; Ask Hachi waits 1 minute. Merging publishes it; then the checks under Now.
+- **Released:** v0.16.0.
+- **In progress (`saved-names-and-own-pr-dup`, v0.16.1):** an agent's card keeps its topic while the agent isn't running (asleep, relaunched, reopened); your own PR shows once in the dog, under Own. Merging publishes it; then the checks under Now. The same PR records the island wish (Next, Open questions).
 - **Blockers:** none.
 
 ## Tasks
@@ -22,6 +22,7 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 **Dogbar and Settings**
 - [ ] Meeting tile (Settings › Dogbar › Click on the next meeting): a web address opens in the browser picked there, whatever Open links in says; another app opens; nothing filled in opens Calendar
 - [ ] Review queue: a comment-only review or Request changes leaves a PR in Me with the amber collar; your approval or a teammate's takes it off
+- [ ] Your own PR with your team asked to review: listed once, under Own, and not counted in Team or by the green collar
 - [ ] The installed dog: one dog, its editor, browser and countdown choices kept; back after a logout; Shoji's ⌘Q leaves it; its … › Quit quits Shoji (asking when busy) and then itself, and keeps both when that's cancelled, after which Shoji's ⌘Q still leaves the dog; calendar asks once and the countdown shows after that answer
 - [ ] A release DMG: Open Anyway on Shoji lets the nested dog start (its calendar prompt comes from Shoji); updating while an older dog runs replaces it at Shoji's next launch
 - [ ] Footer: Hachi's head on the Shoji button is crisp and sized like its neighbours, in light and dark
@@ -35,6 +36,7 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 - [ ] `cd ~/x; claude` on one line: the card's folder changes as Claude starts, not when it quits
 - [ ] Codex after a quit and reopen comes back with `codex resume`, also through an alias (`alias cx=codex`)
 - [ ] Sleeping agents without the wait: with Shoji quit, set an agent thread's `lastActive` in `threads.json` to `python3 -c 'import time; print(time.time() - 978307200 - 3 * 86400 - 3600)'`; reopened, its resume waits at the prompt, survives a `git pull`, and Return wakes it. With `+ 600` instead of `- 3600` and the thread unfocused, its running agent stops within 25 minutes. Settings › Shoji › Agents takes days typed or by the arrows, applied two seconds later or on leaving the window; 0 is never, and an old off carried over as 0
+- [ ] Saved names: an agent card named by Claude (its topic, or `/rename`) keeps that name after Shoji's quit and reopen before the resume has printed, after ⇧⌘T, and asleep (the `lastActive` line above); a new topic replaces it, your rename wins, `/clear` and quitting the agent return it to the folder
 - [ ] Restart in your own pane (after `exit`) takes the keyboard without a click; a dead shell's card loses its count badge; a Hub card's branch follows a `git switch` in its thread
 - [ ] ⌘Q's busy list; a screenshot dragged from Finder onto Claude Code
 
@@ -59,6 +61,13 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 The user's wishes, recorded as they come.
 - [ ] Ask Hachi: example asks as hints in the empty field, from the user's own command or a setting, never built in (the repo is public)
 - [ ] Retake `docs/images/shoji.png` and `dogbar.png` (`docs/images/README.md`): the dog's footer now has Hachi's head
+
+**The island** (working name Noren; the dog's panel as a black tray growing sideways from the notch, wished 2026-12-29, not accepted yet; decisions under Open questions)
+- [ ] Spike behind a hidden default: an empty tray on the notch in the dog's process, sized from `NSScreen`'s `auxiliaryTopLeftArea` / `auxiliaryTopRightArea` (220 × 38 pt on the user's Mac), above the menu bar, opened by a click and ⌃⌥D; checked on the built-in display, an external one and over a full-screen app
+- [ ] The tray with today's modules: Home tiles (reviews, meeting, Linear, memo), tabs for the PR list, worktrees with branches, memo and keys, the dog and his collar in the left ear; a setting, Panel or Island
+- [ ] Thread feed: Shoji tells the dog its threads' names and statuses on every change, the dog sends back a go-to; the right ear (a meeting within 2 minutes, else needs you, else the countdown, else unseen finishes, else working), a Threads tile and tab. Status is still set only in `ThreadStore`. Transport undecided: a distributed notification shows names and agents' questions to any local process, a file in the support folder doesn't
+- [ ] Peeks and edge light: one line under the notch for about four seconds (needs you, finished, meeting in 2 minutes, review asked), never taking the keyboard, each with its switch; held back while a calendar meeting runs; static with Reduce Motion
+- [ ] Translate (⌃⌥T) and Ask Hachi in the island, the latter on a global shortcut (replaces Later's Ask Hachi from anywhere if it works)
 
 ### Later
 - [ ] Ask Hachi from anywhere: an App Intent for Spotlight, Siri and Shortcuts running the same command; first try whether Spotlight lists it for a self-signed app, else a global shortcut
@@ -97,7 +106,7 @@ A calm command center for the terminals the user already runs all day. Claude Co
 ### Shelf and cards
 - Glass cards in the user's order, split into groups by plain bars (no titles, no fixed meaning); scrolls sideways when full. Drag a card onto another to place it before or after (by half); the card menu also has Move Left / Right and Add / Remove Bar Before.
 - Card: status icon, a tag for what runs (CLAUDE / CODEX / the command's name), name, subtitle, elapsed time. Hovering a moment shows the whole name and subtitle under it, plus the folder when the subtitle is something else. While working or running, a subtitle that doesn't fit (a mini card's name) slides to its end and back about every 30 s, cards out of step; never with Reduce Motion.
-- **Name:** your rename, else a running agent's topic (its terminal title, unless that only names the agent or repeats its command line), else the folder's name, numbered ("shoji 2") only when two threads would read the same, the newer one getting the number. **Subtitle:** the folder; a plain command's command line; an agent's question while it needs you.
+- **Name:** your rename, else an agent's topic (its terminal title, unless that only names the agent or repeats its command line; saved with its session, so a sleeping, relaunched or reopened card keeps it until the session ends or another starts), else the folder's name, numbered ("shoji 2") only when two threads would read the same, the newer one getting the number. **Subtitle:** the folder; a plain command's command line; an agent's question while it needs you.
 - **Mini card** (card menu › Mini Card, full form): 44 pt wide, the status icon (none while idle) over the name in the subtitle's style, reading top to bottom; count badge (9+ above nine), drops and the ⌘ badge work as on a full card. With no room for Hachi, it glows instead while he wants it: orange, or ivory for an unseen finish.
 - **Marks** (the user's card groups): the card menu's Moon or Mountain puts a card in one of two groups besides the default, wherever it sits; bars don't change it. Full and Hub cards show the mark's symbol at the end of the name, ivory like the subtitle; mini cards don't.
 - Needs-you card: orange border and glow, count badge, Hachi. A turn that finishes unseen keeps its tick with ivory chrome and a soft halo; Settings › Shoji › Show Hachi when an agent finishes also brings Hachi, the corner and ⌘J.
@@ -153,7 +162,7 @@ Files live in `~/Library/Application Support/Shoji` (`Shoji-Debug` for Debug bui
   "schemaVersion": 1,
   "threads": [
     { "id": "6F1C…", "title": "auth-refactor", "folder": "~/code/app", "group": 0, "order": 0,
-      "command": "claude", "resumeId": "abc123…", "resumeAgent": "claude", "textSteps": -1, "isMini": true, "mark": "moon",
+      "command": "claude", "resumeId": "abc123…", "resumeAgent": "claude", "topic": "Fix login flow", "textSteps": -1, "isMini": true, "mark": "moon",
       "lastActive": 787654321.5, "isAsleep": true }
   ],
   "layout": { "root": { "pane": { "id": "6F1C…" } }, "mode": "single", "openThreadIds": ["6F1C…"] }
@@ -161,7 +170,7 @@ Files live in `~/Library/Application Support/Shoji` (`Shoji-Debug` for Debug bui
 ```
 
 - `title`, `textSteps`, `isMini` and `mark` (`moon` or `mountain`) are optional; `folder` follows the shell; `group` / `order` place the card. The array is in creation order, which decides who gets the number among same-named threads; a reopened thread counts as the newest.
-- `command` is what ran at the last save and `resumeId` its agent session, `resumeAgent` naming the CLI: a relaunch runs `claude --resume <id>` or `codex resume <id>` at the first prompt (only types it there while `isAsleep`), or leaves `command` at the prompt for Return. `lastActive` (seconds since 2001, 10-minute steps) is the last use.
+- `command` is what ran at the last save and `resumeId` its agent session, `resumeAgent` naming the CLI: a relaunch runs `claude --resume <id>` or `codex resume <id>` at the first prompt (only types it there while `isAsleep`), or leaves `command` at the prompt for Return. `topic` is that session's last topic, following the agent's title only when its topic changes (a resumed agent names itself first), written only with a `resumeId` and never while asleep (whatever runs then isn't the saved session); a new session id takes the running agent's topic, so no session inherits another's (a resume keeps its id; one made with `--fork-session` loses the name until the agent titles itself). `lastActive` (seconds since 2001, 10-minute steps) is the last use.
 - `layout.root` is the split tree, panes named by their thread's id; an id that is no thread's is an empty pane. `mode` and `openThreadIds` are written for older Shoji and read when `root` is missing. Unknown keys are ignored.
 - Runtime only: status, activity, agent, terminal views, which form is showing and the compact form's panes, the Hub, what ⇧⌘T can reopen.
 
@@ -242,3 +251,5 @@ Run by hand with Claude Code in Shoji after every SwiftTerm bump (AGENTS invaria
 ## Open questions
 
 - **Performance:** how many live terminal views before it matters? Keep only SwiftTerm's headless `Terminal` for hidden threads?
+- **The island, before any of it is built:** its name (Noren, Noki, Ranma); whether the dog leaves the menu bar for the left ear on a notch display; click and ⌃⌥D only, or hover too; whether peeks replace Shoji's notifications; what a display without a notch gets (today's panel, or a pill under the menu bar).
+- **The island and the invariants:** its body must be black like the notch, a material beside invariant 3's glass; answering an agent from it (Deny / Approve) is invariant 6 and belongs with the parked Allow once; a file dropped on it to paste into a chosen thread is new ground for the dog. Voice is out (no models).

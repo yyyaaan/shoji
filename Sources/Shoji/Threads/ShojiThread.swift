@@ -12,6 +12,8 @@ struct ShojiThread: Identifiable, Codable, Hashable, Sendable {
     var order: Int
     /// The agent session running in the thread; a relaunch resumes it with `resumeAgent`'s CLI.
     var resumeId: String?
+    /// That session's last topic (`ThreadActivity.topic`), kept so its card has a name before the agent is back. Never without `resumeId`.
+    var topic: String?
     /// Kept apart from `command`, which a relaunch or a dead shell clears while the session stays resumable.
     var resumeAgent: Agent?
     /// The command running when Shoji last saved; a relaunch leaves it at the prompt, ready to run again.
@@ -34,6 +36,7 @@ struct ShojiThread: Identifiable, Codable, Hashable, Sendable {
         group: Int = 0,
         order: Int = 0,
         resumeId: String? = nil,
+        topic: String? = nil,
         resumeAgent: Agent? = nil,
         command: String? = nil,
         textSteps: Int? = nil,
@@ -48,6 +51,7 @@ struct ShojiThread: Identifiable, Codable, Hashable, Sendable {
         self.group = group
         self.order = order
         self.resumeId = resumeId
+        self.topic = topic
         self.resumeAgent = resumeAgent
         self.command = command
         self.textSteps = textSteps

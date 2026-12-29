@@ -22,6 +22,7 @@ struct ThreadFileTests {
         store.apply(StatusEvent(threadId: id, signal: .directory("/tmp")))
         store.apply(StatusEvent(threadId: id, signal: .commandStarted("claude --model opus")))
         store.apply(StatusEvent(threadId: id, signal: .working(sessionId: "s1")))
+        store.apply(StatusEvent(threadId: id, signal: .title("✳ Fix login flow")))
         store.saveNow()
 
         let saved = try #require(ThreadFile.load(from: url))
@@ -29,6 +30,7 @@ struct ThreadFileTests {
         #expect(saved.threads.map(\.id) == store.layout.panes)
         #expect(saved.threads.first?.folder == "/tmp")
         #expect(saved.threads.first?.resumeId == "s1")
+        #expect(saved.threads.first?.topic == "Fix login flow")
         #expect(saved.threads.first?.command == "claude --model opus")
         #expect(saved.threads.first?.textSteps == -1)
         #expect(saved.threads.first?.isMini == true)

@@ -25,12 +25,13 @@ private var openPRs: String { (["is:pr is:open archived:false"] + owners.map { "
 /// Unlike `review-requested`, still matches once a review has ended the request; `ReviewQueue` sorts out which still wait.
 var involvedQuery: String { "\(openPRs) review-involves:@me -author:@me sort:updated-desc" }
 
-/// `review-requested:@me` matches team requests too; the negation keeps Me and Team apart.
+/// `review-requested:@me` matches team requests too; the negation keeps Me and Team apart. A team request on your own
+/// PR matches the team search, and you can't review it, so yours show under Own alone.
 var queries: [(String, String)] {
     let base = openPRs, team = team
     return [
-        ("Me", "\(base) review-requested:@me" + (team.isEmpty ? "" : " -team-review-requested:\(team)")),
-        ("Team", team.isEmpty ? "" : "\(base) team-review-requested:\(team)"),
+        ("Me", "\(base) review-requested:@me -author:@me" + (team.isEmpty ? "" : " -team-review-requested:\(team)")),
+        ("Team", team.isEmpty ? "" : "\(base) team-review-requested:\(team) -author:@me"),
         ("Own", "\(base) author:@me"),
     ]
 }
