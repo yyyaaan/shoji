@@ -48,7 +48,7 @@ struct ShojiApp: App {
         let context = LaunchContext.current(socketPath: socketPath, supportFolder: Self.isHeadless ? FileManager.default.temporaryDirectory : Self.supportFolder)
         let sessions = TerminalSessions(store: store, context: context)
         _sessions = State(initialValue: sessions)
-        let askHachi = AskHachi(store: store, environment: context.commandEnvironment, defaults: Self.isHeadless ? nil : .standard)
+        let askHachi = AskHachi(refocus: { store.refocus() }, environment: context.commandEnvironment, defaults: Self.isHeadless ? nil : .standard)
         _askHachi = State(initialValue: askHachi)
         if !Self.isHeadless {
             DogbarHelper.start()

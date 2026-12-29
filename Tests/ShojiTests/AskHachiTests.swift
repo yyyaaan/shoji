@@ -13,7 +13,7 @@ struct AskHachiTests {
     }
 
     private func hachi(timeout: Duration = .seconds(10)) -> AskHachi {
-        AskHachi(store: store, environment: ProcessInfo.processInfo.environment, defaults: nil, timeout: timeout)
+        AskHachi(refocus: { [store] in store.refocus() }, environment: ProcessInfo.processInfo.environment, defaults: nil, timeout: timeout)
     }
 
     private func ask(_ hachi: AskHachi, _ text: String, command: String) {

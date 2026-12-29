@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// ⌘L: a Spotlight-like field that hands its text to the user's Hachi command (Settings › Shoji) and shows the reply.
+/// ⌘L in Shoji, ⌃⌥L in the dog's Noren: a field that hands its text to the user's Hachi command (Settings › Shoji) and shows the reply.
 @MainActor @Observable
 final class AskHachi {
     enum Stage: Equatable {
@@ -46,7 +46,8 @@ final class AskHachi {
     var height: CGFloat = 0
     @ObservationIgnored private var run: HachiRun?
     @ObservationIgnored private var closing: Task<Void, Never>?
-    @ObservationIgnored private let store: ThreadStore
+    /// Where the keyboard goes when it closes: Shoji's pane, or the dog's island folding up.
+    @ObservationIgnored private let refocus: () -> Void
     @ObservationIgnored private let environment: [String: String]
     /// Nil keeps everything in memory (tests, previews).
     @ObservationIgnored private let defaults: UserDefaults?
@@ -54,8 +55,8 @@ final class AskHachi {
     private static let recentKey = "askRecent"
     static let listLimit = 6
 
-    init(store: ThreadStore, environment: [String: String], defaults: UserDefaults?, timeout: Duration = .seconds(60)) {
-        self.store = store
+    init(refocus: @escaping () -> Void, environment: [String: String], defaults: UserDefaults?, timeout: Duration = .seconds(60)) {
+        self.refocus = refocus
         self.environment = environment
         self.defaults = defaults
         self.timeout = timeout
@@ -72,6 +73,7 @@ final class AskHachi {
 
     func open(command: String? = nil) {
         self.command = command ?? savedCommand ?? ""
+        recent = savedRecent ?? recent
         stage = .typing
         selected = nil
         hasKeyboard = false
@@ -86,7 +88,7 @@ final class AskHachi {
         if case .done = stage { text = "" }
         isOpen = false
         hasKeyboard = false
-        if hadKeyboard { store.refocus() }
+        if hadKeyboard { refocus() }
     }
 
     func keyChanged(_ isKey: Bool) {
@@ -96,6 +98,12 @@ final class AskHachi {
         if isKey, let savedCommand { command = savedCommand }
         // Like Spotlight, a click elsewhere in Shoji puts it away, but never stops a command; another app in front doesn't.
         if !isKey, stage != .working, NSApp.isActive { close() }
+    }
+
+    /// Shoji and the dog each ask and the list is one; a process's defaults can lag the other's write unless asked to catch up.
+    private var savedRecent: [String]? {
+        defaults?.synchronize()
+        return defaults?.stringArray(forKey: Self.recentKey)
     }
 
     private var savedCommand: String? {
@@ -112,7 +120,7 @@ final class AskHachi {
         let question = Self.cleaned(suggestion ?? selected.map { suggestions[$0] } ?? text)
         guard !command.isEmpty, !question.isEmpty, run == nil else { return NSSound.beep() }
         text = question
-        recent = Array(([question] + recent.filter { $0 != question }).prefix(20))
+        recent = Array(([question] + (savedRecent ?? recent).filter { $0 != question }).prefix(20))
         defaults?.set(recent, forKey: Self.recentKey)
         selected = nil
         closing?.cancel()
@@ -186,6 +194,19 @@ final class AskHachi {
         selected = index
         // The keyboard stays in the field, so VoiceOver wouldn't notice.
         AccessibilityNotification.Announcement(suggestions[index]).post()
+    }
+
+    /// Only Markdown's `code` marks: the rest of it would eat characters of file names (`__init__.py`).
+    static func styled(_ reply: String) -> AttributedString {
+        let parts = reply.components(separatedBy: "`")
+        guard parts.count > 1, !parts.count.isMultiple(of: 2) else { return AttributedString(reply) }
+        var styled = AttributedString()
+        for (index, part) in parts.enumerated() {
+            var piece = AttributedString(part)
+            if !index.isMultiple(of: 2) { piece.inlinePresentationIntent = .code }
+            styled += piece
+        }
+        return styled
     }
 
     /// One kind of line break, no other control characters.

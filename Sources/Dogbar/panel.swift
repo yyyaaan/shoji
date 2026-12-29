@@ -44,6 +44,20 @@ final class Store: ObservableObject {
     @Published var browser = Browser.current { didSet { Browser.current = browser } }
     @Published var editor = Editor.current { didSet { Editor.current = editor } }
     @Published var countdown = Countdown.current { didSet { Countdown.current = countdown; onChange() } }
+    @Published var form = DogForm.current { didSet { DogForm.current = form; formChanged() } }
+    /// The island's; it rests at `.ears`, where it also stays while the dropdown is in use.
+    @Published var stage = NorenStage.ears {
+        didSet {
+            guard stage != oldValue else { return }
+            cursor = nil
+            choosingProfile = false
+            showActions = false
+            showMemo = stage == .tray(.memo)
+            showWorktrees = stage == .tray(.worktrees)
+            if oldValue == .ask { leftAsk() }
+            if oldValue == .translate { translation = nil }
+        }
+    }
     @Published var chromeProfiles: [ChromeProfile] = []
     /// Reread whenever the panel opens.
     @Published var keyGroups = PersonalKeys.load()
@@ -57,6 +71,21 @@ final class Store: ObservableObject {
     var onChange: () -> Void = {}
     var dismiss: () -> Void = {}
     var openSettings: (SettingsTab) -> Void = { _ in }
+    var formChanged: () -> Void = {}
+    var leftAsk: () -> Void = {}
+    /// Opens the island at a stage, from a press on the island itself.
+    var summon: (NorenStage) -> Void = { _ in }
+    /// A press beside the open island, which is a click elsewhere.
+    var away: () -> Void = {}
+
+    private static let time: DateFormatter = {
+        let f = DateFormatter()
+        f.timeStyle = .short
+        return f
+    }()
+    var fetchTime: String { lastFetch.map { Self.time.string(from: $0) } ?? "—" }
+    /// Amber while you're asked yourself, green for your team, the dog's own colour otherwise.
+    var collar: NSColor? { counts[0] > 0 ? collarMine : counts[1] > 0 ? collarTeam : nil }
 
     var visible: [[PR]] { groups.map { $0.filter { !ignored.contains($0.slug) } } }
     var counts: [Int] { visible.map(\.count) }
@@ -221,17 +250,19 @@ final class Store: ObservableObject {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
-    private var cursorCount: Int { rows.count + (showWorktrees ? worktrees.count : 0) }
+    /// The PR rows the arrows walk before any worktrees; a tab of the island walks its own list only.
+    var cursorPRs: Int { stage == .ears || stage == .tray(.reviews) ? rows.count : 0 }
+    private var cursorCount: Int { cursorPRs + (showWorktrees ? worktrees.count : 0) }
     func move(_ step: Int) {
         guard cursorCount > 0 else { cursor = nil; return }
         cursor = cursor.map { min(max($0 + step, 0), cursorCount - 1) } ?? (step > 0 ? 0 : cursorCount - 1)
     }
     func openCursor() {
         guard let c = cursor, c < cursorCount else { return }
-        if c < rows.count { open(rows[c].pr.url) } else { open(worktrees[c - rows.count]) }
+        if c < cursorPRs { open(rows[c].pr.url) } else { open(worktrees[c - cursorPRs]) }
     }
     func copyCursorLink() {
-        guard let c = cursor, c < rows.count else { return }
+        guard let c = cursor, c < cursorPRs else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(rows[c].pr.url, forType: .string)
     }
@@ -328,15 +359,20 @@ struct Module: ViewModifier {
 
 struct Card<S: InsettableShape>: ViewModifier {
     let shape: S
+    @Environment(\.onIsland) private var onIsland
     func body(content: Content) -> some View {
         let edged = content.overlay(shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.5))
-        if panelGlass {
+        if panelGlass && !onIsland {
             // Glass behind the content, not on it, which would blend the content's own text and icons into the backdrop.
             edged.background(Color.clear.glassEffect(moduleGlass, in: shape))
         } else {
-            edged.background(shape.fill(Color.white.opacity(0.14)))
+            edged.background(shape.fill(Color.white.opacity(onIsland ? 0.1 : 0.14)))
         }
     }
+}
+extension EnvironmentValues {
+    /// Inside Noren, which is black like the notch it grows from: its modules are raised surfaces, with no glass to see through.
+    @Entry var onIsland = false
 }
 extension View {
     func module(_ padding: CGFloat = 12, selected: Bool = false) -> some View {
@@ -361,61 +397,71 @@ struct MemoSection: View {
     private let focused = FocusState<Bool>()
     private let textHeight = State(initialValue: CGFloat(18))
     private let maxHeight: CGFloat = 200   // about twelve lines, then it scrolls
+    /// Monospaced characters that fit across: the dropdown's width, or the island's.
+    var columns = 38
+    /// The island's Memo tab: always open, with no row to fold it.
+    var isBare = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HoverRow(action: { withAnimation(.snappy(duration: 0.2)) { s.showMemo.toggle() } }) {
-                HStack(spacing: 6) {
-                    Text("Memo").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary)
-                    if !s.showMemo, let first = firstLine {
-                        Text(verbatim: first).font(.system(size: 11.5)).foregroundStyle(.tertiary).lineLimit(1)
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
-                        .rotationEffect(.degrees(s.showMemo ? 90 : 0))
+            if !isBare { header }
+            if s.showMemo { text }
+        }
+    }
+
+    private var header: some View {
+        HoverRow(action: { withAnimation(.snappy(duration: 0.2)) { s.showMemo.toggle() } }) {
+            HStack(spacing: 6) {
+                Text("Memo").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.secondary)
+                if !s.showMemo, let first = firstLine {
+                    Text(verbatim: first).font(.system(size: 11.5)).foregroundStyle(.tertiary).lineLimit(1)
                 }
-            }
-            if s.showMemo {
-                VStack(alignment: .leading, spacing: 6) {
-                    if s.editingMemo {
-                        TextEditor(text: $s.memo)
-                            .font(.system(size: 12, design: .monospaced))
-                            .scrollContentBackground(.hidden)
-                            .focused(focused.projectedValue)
-                            .frame(height: min(max(CGFloat(visualLines + 1) * 15 + 8, 64), maxHeight))
-                            .onAppear { DispatchQueue.main.async { focused.wrappedValue = true } }
-                    } else {
-                        // Measured rather than ViewThatFits, which judged the text before it wrapped and cut it short.
-                        ScrollView {
-                            rendered.onGeometryChange(for: CGFloat.self, of: \.size.height) { textHeight.wrappedValue = $0 }
-                        }
-                        .scrollIndicators(.never)
-                        .frame(height: min(textHeight.wrappedValue, maxHeight))
-                            .contentShape(Rectangle())
-                            .onTapGesture { withAnimation(.snappy(duration: 0.2)) { s.editingMemo = true } }
-                    }
-                    HStack {
-                        Text(s.editingMemo ? "esc to finish" : "click or ↩ to edit").foregroundStyle(.tertiary)
-                        Spacer()
-                        Button { s.openMemoInTextEdit() } label: {
-                            Label("TextEdit", systemImage: "arrow.up.forward.square").foregroundStyle(.secondary)
-                        }
-                        .buttonStyle(.plain).help("Open memo.md in TextEdit")
-                    }
-                    .font(.system(size: 10.5))
-                }
-                .padding(.horizontal, 8).padding(.top, 2).padding(.bottom, 5)
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
+                    .rotationEffect(.degrees(s.showMemo ? 90 : 0))
             }
         }
+    }
+
+    private var text: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if s.editingMemo {
+                TextEditor(text: $s.memo)
+                    .font(.system(size: 12, design: .monospaced))
+                    .scrollContentBackground(.hidden)
+                    .focused(focused.projectedValue)
+                    .frame(height: min(max(CGFloat(visualLines + 1) * 15 + 8, 64), maxHeight))
+                    .onAppear { DispatchQueue.main.async { focused.wrappedValue = true } }
+            } else {
+                // Measured rather than ViewThatFits, which judged the text before it wrapped and cut it short.
+                ScrollView {
+                    rendered.onGeometryChange(for: CGFloat.self, of: \.size.height) { textHeight.wrappedValue = $0 }
+                }
+                .scrollIndicators(.never)
+                .frame(height: min(textHeight.wrappedValue, maxHeight))
+                    .contentShape(Rectangle())
+                    .onTapGesture { withAnimation(.snappy(duration: 0.2)) { s.editingMemo = true } }
+            }
+            HStack {
+                Text(s.editingMemo ? "esc to finish" : "click or ↩ to edit").foregroundStyle(.tertiary)
+                Spacer()
+                Button { s.openMemoInTextEdit() } label: {
+                    Label("TextEdit", systemImage: "arrow.up.forward.square").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.plain).help("Open memo.md in TextEdit")
+            }
+            .font(.system(size: 10.5))
+        }
+        .padding(.horizontal, 8).padding(.top, isBare ? 6 : 2).padding(.bottom, 5)
     }
 
     private var firstLine: String? {
         s.memo.split(separator: "\n").lazy.map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
     }
 
-    /// Lines as drawn, counting wraps: about 38 monospaced characters fit across.
+    /// Lines as drawn, counting wraps.
     private var visualLines: Int {
-        s.memo.split(separator: "\n", omittingEmptySubsequences: false).reduce(0) { $0 + max(1, ($1.count + 37) / 38) }
+        s.memo.split(separator: "\n", omittingEmptySubsequences: false).reduce(0) { $0 + max(1, ($1.count + columns - 1) / columns) }
     }
 
     private var rendered: some View {
@@ -507,8 +553,56 @@ struct TranslationSection: View {
 
 struct PanelView: View {
     @ObservedObject var s: Store
+    /// A tab of the island; nil in the dropdown.
+    var tab: NorenTab?
 
     var body: some View {
+        if let tab { tray(tab) } else { dropdown }
+    }
+
+    /// The same modules across the island, whose top row has the dog, the time and the footer's buttons.
+    @ViewBuilder private func tray(_ tab: NorenTab) -> some View {
+        if s.choosingProfile {
+            profileList
+        } else {
+            switch tab {
+            case .home: home
+            case .reviews: prList
+            case .worktrees:
+                VStack(alignment: .leading, spacing: 0) {
+                    worktreeItems
+                    if s.worktrees.isEmpty { Text("No worktrees").font(.system(size: 12)).foregroundStyle(.secondary).padding(8) }
+                }
+                .module(6)
+            case .memo: MemoSection(s: s, columns: 96, isBare: true).module(6)
+            case .keys: keysList(columns: 4)
+            }
+        }
+    }
+
+    private var home: some View {
+        let github = Part.github.isOn, calendar = Part.calendar.isOn
+        return HStack(alignment: .top, spacing: 10) {
+            if Part.linear.isOn { hero.frame(width: 168) }
+            if github || calendar {
+                VStack(spacing: 10) {
+                    if github && s.githubConnected {
+                        HStack(spacing: 10) { ForEach(0..<3, id: \.self) { stat($0) } }
+                    } else if github {
+                        HoverRow(action: { s.openSettings(.connections) }) { notConnected("GitHub").font(.system(size: 12)) }
+                            .module(8)
+                            .help("Connect GitHub in Settings")
+                    }
+                    if calendar { meetingTile }
+                }
+            } else if !Part.linear.isOn {
+                Text("Nothing here is switched on in Settings").font(.system(size: 12)).foregroundStyle(.secondary).padding(8)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var dropdown: some View {
         VStack(spacing: 10) {
             if let t = s.translation { TranslationSection(s: s, t: t) }
             HStack(spacing: 10) {
@@ -519,7 +613,7 @@ struct PanelView: View {
             if Part.github.isOn || (Part.branches.isOn && s.branches.contains { $0.branch != nil }) { prList }
             if showsWorktrees || Part.memo.isOn { worktreeList }
             if s.choosingProfile { profileList.transition(.opacity.combined(with: .move(edge: .bottom))) }
-            if s.showKeys { keysList.transition(.opacity.combined(with: .move(edge: .bottom))) }
+            if s.showKeys { keysList(columns: 2).transition(.opacity.combined(with: .move(edge: .bottom))) }
             footer.padding(.top, 2)
         }
         .foregroundStyle(ink.title, ink.detail, ink.hint)
@@ -534,12 +628,13 @@ struct PanelView: View {
         let l = s.linear, linearOn = Part.linear.isOn
         let label = l == nil && s.linearError != nil ? "Linear error" : "Linear"
         return VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .top) {
-                Dog(height: 34, collar: s.counts[0] > 0 ? collarMine : s.counts[1] > 0 ? collarTeam : nil)
-                Spacer(minLength: 0)
-                Text(s.lastFetch.map { Self.time.string(from: $0) } ?? "—")
-                    .font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)
-                    .help("Last updated")
+            if tab == nil {
+                HStack(alignment: .top) {
+                    Dog(height: 34, collar: s.collar)
+                    Spacer(minLength: 0)
+                    Text(verbatim: s.fetchTime).font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)
+                        .help("Last updated")
+                }
             }
             Spacer(minLength: 0)
             if linearOn && !s.linearConnected {
@@ -601,7 +696,11 @@ struct PanelView: View {
         .frame(height: 41)
         .module(10, selected: s.filter == [group])
         .contentShape(Rectangle())
-        .onTapGesture { s.solo(group) }
+        .onTapGesture {
+            guard tab != nil else { return s.solo(group) }
+            s.filter = [group]
+            s.stage = .tray(.reviews)
+        }
     }
 
     private var meetingTile: some View {
@@ -783,18 +882,20 @@ struct PanelView: View {
                 }
             }
         }
-        if s.showWorktrees {
-            ForEach(Array(s.worktrees.enumerated()), id: \.element.path) { index, tree in
-                HoverRow(highlighted: s.cursor == s.rows.count + index, action: { s.open(tree) }) {
-                    HStack(spacing: 7) {
-                        Image(systemName: "arrow.triangle.branch").font(.system(size: 10, weight: .medium))
-                        if let n = tree.chipText { Text(verbatim: n).font(.system(size: 10.5, weight: .medium).monospacedDigit()) }
-                        Text(verbatim: tree.title).lineLimit(1)
-                    }
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
+        if s.showWorktrees { worktreeItems }
+    }
+
+    private var worktreeItems: some View {
+        ForEach(Array(s.worktrees.enumerated()), id: \.element.path) { index, tree in
+            HoverRow(highlighted: s.cursor == s.cursorPRs + index, action: { s.open(tree) }) {
+                HStack(spacing: 7) {
+                    Image(systemName: "arrow.triangle.branch").font(.system(size: 10, weight: .medium))
+                    if let n = tree.chipText { Text(verbatim: n).font(.system(size: 10.5, weight: .medium).monospacedDigit()) }
+                    Text(verbatim: tree.title).lineLimit(1)
                 }
-                .help(tree.path)
+                .font(.system(size: 12)).foregroundStyle(.secondary)
             }
+            .help(tree.path)
         }
     }
 
@@ -825,15 +926,15 @@ struct PanelView: View {
     }
 
     /// Caps in a fixed lane, so the labels line up.
-    private var keysList: some View {
+    private func keysList(columns: Int) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(Array((s.keyGroups.groups + [DogbarKeys.panel]).enumerated()), id: \.offset) { _, group in
                 VStack(alignment: .leading, spacing: 5) {
                     Text(group.title).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.tertiary)
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 5) {
-                        ForEach(Array(stride(from: 0, to: group.keys.count, by: 2)), id: \.self) { i in
+                        ForEach(Array(stride(from: 0, to: group.keys.count, by: columns)), id: \.self) { i in
                             GridRow {
-                                ForEach(Array(group.keys[i..<min(i + 2, group.keys.count)].enumerated()), id: \.offset) { _, item in
+                                ForEach(Array(group.keys[i..<min(i + columns, group.keys.count)].enumerated()), id: \.offset) { _, item in
                                     HStack(spacing: 7) {
                                         Text(verbatim: item.caps).font(.system(size: 10.5, weight: .medium))
                                             .padding(.horizontal, 5).padding(.vertical, 1.5)
@@ -891,10 +992,4 @@ struct PanelView: View {
         }
         .padding(.horizontal, 4)
     }
-
-    private static let time: DateFormatter = {
-        let f = DateFormatter()
-        f.timeStyle = .short
-        return f
-    }()
 }

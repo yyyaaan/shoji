@@ -15,14 +15,7 @@ struct LaunchContext: Sendable {
     var zsh: Zsh?
     var environment: [String: String]
 
-    /// Set by Xcode, launchd, a parent Claude Code or a Shoji that launched this one; children shouldn't inherit them.
-    private static let strippedVariablePrefixes = ["DYLD_", "__XCODE", "__CF", "XPC_", "CLAUDECODE", "CLAUDE_CODE_", "SHOJI_"]
-
-    var commandEnvironment: [String: String] {
-        var environment = environment.filter { name, _ in !Self.strippedVariablePrefixes.contains { name.hasPrefix($0) } }
-        environment["LANG"] = environment["LANG"] ?? "en_US.UTF-8"
-        return environment
-    }
+    var commandEnvironment: [String: String] { environment.forCommands }
 
     static func current(socketPath: String, supportFolder: URL) -> LaunchContext {
         let environment = ProcessInfo.processInfo.environment

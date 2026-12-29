@@ -1,6 +1,6 @@
 # Dogbar
 
-A sitting dog in the macOS menu bar, its collar telling your GitHub review queue, with Linear counts, your next meeting, worktrees, a memo and your shortcut lists in a Liquid Glass panel below it. It ships inside Shoji.app as its own process (`Contents/Library/LoginItems/Dogbar.app`), so it keeps running when Shoji quits; its Quit quits Shoji too.
+A sitting dog in the macOS menu bar, its collar telling your GitHub review queue, with Linear counts, your next meeting, worktrees, a memo and your shortcut lists in a Liquid Glass panel below it, or, on a MacBook with a notch, in Noren, an island around the notch. It ships inside Shoji.app as its own process (`Contents/Library/LoginItems/Dogbar.app`), so it keeps running when Shoji quits; its Quit quits Shoji too.
 
 | Collar | Meaning |
 |---|---|
@@ -24,6 +24,21 @@ Click the dog or press **⌃⌥D** anywhere. Control Center style modules, top t
 - **Footer:** Chrome profiles, Shoji (Hachi's head: brings Shoji forward, starting it if needed), Keys, and `…` for Settings, refresh and quit.
 
 Esc, a click outside, the dog again or a Space switch closes it; it updates in place while open.
+
+## Noren, the island
+
+Settings › Dogbar › **Show as › Island at the notch** moves the dog to a MacBook's notch (noren, 暖簾, the split curtain in a shop's doorway). The dropdown is the other choice and the one a new install starts with.
+
+- **At rest** it is two ears on the notch, black like it: the dog with its collar on the left (the `!` circle after a failed fetch), and on the right the meeting countdown, only while one shows, so the status items there are covered for nothing else. The window is exactly that large and never takes the keyboard.
+- **Open** (a click on it, or ⌃⌥D with the pointer on that display) it grows into a tray 250 pt to each side of the notch and as far down as its content. Left of the notch: the dog (a click folds it) and the tabs. Right: the countdown, the last update time, Ask Hachi (the paw), Chrome profiles, Shoji (Hachi's head) and `…` for Settings, refresh and quit.
+- **Tabs** hold the dropdown's modules, laid out across: **Home** (Linear, the Me, Team and Own tiles, the next meeting; a tile's click opens Reviews with that group), **Reviews** (the PR list with its filters and the branch line), **Worktrees**, **Memo** and **Keys**. A part switched off in Settings leaves its tab.
+- **Keys:** ← → go around the tabs; 1 2 3 open Reviews with that group alone (on Reviews they toggle the filters, as in the dropdown); ↓ on Home walks into Reviews; W, M and K open their tabs, again returns Home; A asks Hachi. ↑ ↓, ↩, ⌘C, C then a digit, F, S, R, ⌘, and Esc are the dropdown's.
+- **⌃⌥T** shows the translation alone in the tray.
+- **Ask Hachi, ⌃⌥L from any app** (or A, or the paw): Shoji's ⌘L field in the tray, with the same command (Settings › Shoji) and the same recent questions, run by the dog, so it works with Shoji closed. Return asks, ⌥Return adds a line, Esc stops a running command and then folds the island; a short reply folds it by itself after two seconds, a longer one or a failure stays. A click elsewhere or a Space switch while it runs leaves it open, and the answer then waits there until you are back at it (a click on it, or ⌃⌥L); the tabs and ⌃⌥T are off meanwhile, since leaving the field stops the command. ⌃⌥L is the dog's only while the island shows.
+- **Other displays:** the island lives on the display with the notch. While any display without one is connected, the menu bar dog stays too, with its dropdown, and ⌃⌥D opens the island only when the pointer is on the island's display. With no notch at all (lid closed, a desktop Mac) the choice changes nothing.
+- Esc, a click outside, the dog again or a Space switch folds it. It shows on every Space and over full-screen apps.
+
+Its tiles are raised black surfaces, not glass: the island continues the notch, which is hardware black, and has nothing to see through.
 
 ## Translate
 
@@ -49,6 +64,7 @@ From 20 minutes before a meeting a small countdown leads the dog in the menu bar
 
 **Dogbar** tab:
 - **Show:** each part on or off: GitHub review queue (tiles, list, collar), Linear, meeting and countdown, worktrees, memo, clone branches. A part switched off isn't fetched.
+- **Show as:** the dropdown under the menu bar dog, or the island at the notch (Noren, above).
 - **Panel:** links in which browser, worktrees in which editor, the countdown design.
 - **Click on the next meeting:** Calendar, another app, or a web address in a browser of its own, apart from the panel's links. Until it's filled in, or when the app is gone, Calendar opens.
 - **Your shortcuts:** opens `keys.txt` in TextEdit.
@@ -68,6 +84,7 @@ Your accounts and folders are never in the code. They live in Dogbar's defaults 
 | `watchedClones` | array | clones whose branch shows, first two | no branch line |
 | `showGithub` … `showBranches` | bool | the parts under Show | on |
 | `browser`, `editor`, `countdown` | string | Settings › Dogbar › Panel | system, `zed`, `rotate` |
+| `form` | string | `island` for Noren on a display with a notch | `dropdown` |
 | `calendarClick` | string | `app` or `web`: what a click on the meeting tile opens | Calendar |
 | `calendarApp`, `calendarBrowser` | string | bundle IDs for the two | Calendar, the default browser |
 | `calendarAddress` | string | the web address (`https://` may be left out) | Calendar |
@@ -87,7 +104,7 @@ Only from the keychain: generic passwords with service `dogbar`, account `github
 
 - **Build:** the `Dogbar` target in `project.yml`, built with Shoji and embedded in it; code in `Sources/Dogbar`, with `Sources/Shared` (memo, shortcut lists) compiled into both apps.
 - **Start at login:** `scripts/package.sh --install` writes `~/Library/LaunchAgents/dev.dogbar.plist` (`RunAtLoad`, no `KeepAlive`, so Quit sticks) pointing into `/Applications/Shoji.app`, and restarts the dog from the new copy. A Release Shoji also starts the dog when it isn't running, and replaces one started before the installed copy (a DMG or hand update); a second copy quits at launch, so there's one dog. Remove it with `launchctl bootout gui/$(id -u)/dev.dogbar && rm ~/Library/LaunchAgents/dev.dogbar.plist`.
-- **Debug:** a Debug Shoji never starts the dog on its own (only its ⌘, does). To run it by hand, see AGENTS.md › Commands, after quitting the installed one; two dogs both want ⌃⌥D. `--demo` fills it with invented data for screenshots (`docs/images/README.md`), and `--demo --translate` translates an invented Finnish sentence on the Mac.
+- **Debug:** a Debug Shoji never starts the dog on its own (only its ⌘, does). To run it by hand, see AGENTS.md › Commands, after quitting the installed one; two dogs both want ⌃⌥D. `--demo` fills it with invented data for screenshots (`docs/images/README.md`), and `--demo --translate` translates an invented Finnish sentence on the Mac. `--demo --island=<stage>` shows the island instead, whatever the setting, at `home`, `reviews`, `worktrees`, `memo`, `keys`, `translate`, `ask` or `ears`; a demo island leaves the keyboard where it is.
 - **Identity and signing:** `dev.dogbar`, so the old standalone dogbar's choices carry over. `package.sh` signs it with "Shoji Local" before Shoji, so calendar and Finder access survive updates; ad-hoc (CI) builds ask again.
 - **From a terminal:** `…/Dogbar.app/Contents/MacOS/Dogbar --once` runs the same lookups and prints the counts, chips and titles: the first thing to run when something looks wrong. It sees the terminal's calendar access, not the dog's.
 
@@ -96,6 +113,7 @@ Only from the keychain: generic passwords with service `dogbar`, account `github
 - **The glass recipe** is Control Center's: a borderless, non-activating `NSPanel` at `.popUpMenu` level, always dark appearance, white ink in three grades (`ink`), each module its own `.regular` glass with a hairline, and a blurred `Shade` behind it all instead of a frame. Glass goes behind the content as a layer (on the content it blends the content's own text into the backdrop); no `GlassEffectContainer` around it (it hoists every shape on top of the text); no `NSVisualEffectView` (it draws a flat box); the shade's blur stays inside the 20 pt margin, or the window edge clips it into a line.
 - **Checking the look:** `ImageRenderer` drops everything inside a glass effect, so set `panelGlass` to `false` for offscreen layout checks; for the real look, capture the window (`screencapture -l`), or have a process capture its own windows with ScreenCaptureKit (`SCShareableContent.currentProcess`), which needs no permission.
 - **The panel** overrides `canBecomeKey`, or Esc never arrives; closes on outside clicks through a global mouse monitor (no permission needed); grows downwards from under the dog, and from the hot key on another display drops in at that display's top right, as Control Center does. ⌃⌥D and ⌃⌥T are Carbon hot keys, the one global shortcut API needing no Accessibility permission, told apart by their `EventHotKeyID`.
+- **Noren** (`noren.swift`, sizes in `norenshape.swift`) is one borderless, non-activating `NSPanel` three levels above the main menu, on every Space (`canJoinAllSpaces`, `fullScreenAuxiliary`, `stationary`), with `hidesOnDeactivate` off since the dog is never active. The notch comes from the sizes of `NSScreen`'s `auxiliaryTopLeftArea` and `auxiliaryTopRightArea` (220 × 38 pt on a 14-inch MacBook Pro). SwiftUI draws on a fixed canvas as wide as the open island and centred on the notch; the window shows only the part the island covers (plus 16 pt of slack while open, for the spring), holds the old and the new shape while one becomes the other, and shrinks half a second later; while a folded island's window is still large, it ignores the mouse, so a transparent part of it never takes a click meant for the menus. A tray taller than the display allows scrolls. A press at rest is taken in `sendEvent`, before SwiftUI, and opens it. It can become key only while open; folding orders it out and back in, the one way a panel gives the keyboard back to the app in front without activating anything. The trays are `PanelView` with a tab, on the same `Store`; `Card` draws a fill for glass inside it (`onIsland`).
 - **Settings** is an ordinary window; an accessory app must activate for it to take the keyboard (Shoji yields to the dog before asking for it), and a small never-shown main menu gives its text fields ⌘X ⌘C ⌘V ⌘A ⌘Z and ⌘W. The memo's editing keys are passed on by the panel's key monitor instead, since the panel never activates the dog.
 - **Never `cp` over a running binary:** macOS kills it with `OS_REASON_CODESIGNING`, which isn't a signing problem. `package.sh` replaces the whole app.
 - **GitHub:** one GraphQL request with four aliased searches and the team's members (2 of the hour's 5,000 points). GitHub ends a review request at the first submitted review, a comment included, so `review-involves:@me` finds the PRs already reviewed, and `ReviewQueue` (`reviews.swift`) keeps those asked for and not approved, from their request events and latest reviews. `reviewDecision` can't tell, as it counts anyone's approval. If only that part fails, the open requests still show. `review-requested:@me` also matches team requests, so Me excludes `team-review-requested:<team>`; that works but isn't documented, and if it breaks, Team becomes an overlapping superset. `owner:` qualifiers OR together, so an org and a personal account can be listed side by side. GitHub never lets you request yourself, but a team request on your own PR matches `team-review-requested`, so the Me and Team searches carry `-author:@me` and your PRs show under Own alone.
