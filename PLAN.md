@@ -4,9 +4,9 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 
 ## Status
 
-- **Released:** v0.18.0 (Claude's usage on the island's Home, beside the memo).
-- **In progress:** Claude usage's card (branch `usage-click-fable`, not yet a PR): a click turns to the next drawing, a model's own week (Fable) is a small number beside the week's, and the rice bowl is retouched. The drawings were checked in a render outside the app; the click only by its test.
-- **Unproven:** the island was built from pictures of a demo, so its checks below are the first by hand. Ask Hachi's field once lost the keyboard; it now asks for it again whenever the island gets it back, but the loss never showed in a demo, with the old code either.
+- **Released:** v0.18.1 (Claude usage's card: a click turns to the next drawing, a model's own week is a small number beside the week's, the rice bowl retouched; the usage on the island's Home since v0.18.0).
+- **In progress:** nothing.
+- **Unproven:** the island was built from pictures of a demo, so its checks below are the first by hand. Ask Hachi's field once lost the keyboard; it now asks for it again whenever the island gets it back, but the loss never showed in a demo, with the old code either. Claude usage's click and its fade were never run in the app, only its drawings in a render outside it.
 - **Blockers:** none.
 
 ## Tasks
