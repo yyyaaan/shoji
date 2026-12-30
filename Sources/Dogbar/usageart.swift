@@ -23,7 +23,8 @@ struct UsageCard: View {
         let now = Date()
         // An old session's number says nothing about the new one.
         let report = s.usage.flatMap { $0.isOver(now: now) ? nil : $0 }
-        Group {
+        // One view for the page it sits in, also while two drawings cross-fade.
+        ZStack {
             if let report {
                 UsageArt(look: s.usageDrawing, report: report, now: now, used: used)
                     .frame(width: 168, height: Self.height)
@@ -246,7 +247,7 @@ private struct UsageArt: View, Animatable {
 
     private func bowlTexts(_ context: GraphicsContext) {
         text(context, Text(verbatim: "\(100 - min(report.session.used, 100))%"), at: 156, 21, size: 19, weight: .semibold, rounded: true, color: tint, anchor: .trailing)
-        text(context, report.session.resets == nil ? Text(verbatim: "left") : Text("left · \(reset("refill at"))"), at: 156, 37, size: 10, anchor: .trailing)
+        text(context, report.session.resets == nil ? Text(verbatim: "remaining") : Text("remaining · \(reset("refill at"))"), at: 156, 37, size: 10, anchor: .trailing, fit: 94)
         guard let week = report.week else { return }
         // Onigiri, one a day's worth, never half eaten.
         let whole = Int((Double(100 - min(week.used, 100)) / 100 * 7).rounded())
