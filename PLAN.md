@@ -5,7 +5,7 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 ## Status
 
 - **Released:** v0.18.0 (Claude's usage on the island's Home, beside the memo).
-- **In progress:** nothing.
+- **In progress:** Claude usage's card (branch `usage-click-fable`, not yet a PR): a click turns to the next drawing, a model's own week (Fable) is a small number beside the week's, and the rice bowl is retouched. The drawings were checked in a render outside the app; the click only by its test.
 - **Unproven:** the island was built from pictures of a demo, so its checks below are the first by hand. Ask Hachi's field once lost the keyboard; it now asks for it again whenever the island gets it back, but the loss never showed in a demo, with the old code either.
 - **Blockers:** none.
 
@@ -22,7 +22,7 @@ What each part should do is in Product below and `docs/dogbar.md`; these are wha
 - [ ] The dog sits right of the notch, then in the menu bar: it moves at once, opens without blinking, and the menus keep their clicks
 - [ ] Keys: ← →, 1 2 3, ↓ from Home, ↩, P, W, M, K, C then a digit; the memo takes ⌘V, and Esc leaves it; a part switched off leaves its tab
 - [ ] Home's card: a trackpad swipe turns one page (a short nudge of a mouse wheel springs back), the hollow dot tucks it away without the island changing width, the choice survives a restart; with Memo or Claude usage off its dot is gone, with both off the card
-- [ ] Claude usage: switched on, Home opens on it; the numbers match `/usage`; note what it says before the day's first session, as only text from a running one has been tried
+- [ ] Claude usage: switched on, Home opens on it; a click turns walk, rice bowl, ink circle and round again, and the next opening follows Settings; the numbers match `/usage`, Fable's the small one; note what it says before the day's first session, as only text from a running one has been tried
 - [ ] Reviews: each row's changed lines match GitHub's, also in the dropdown's tooltips
 - [ ] A near meeting's countdown, from 20 minutes before, covers nothing you need
 - [ ] Displays: an external one has the menu bar dog and ⌃⌥D follows the pointer; unplugged, the island alone; lid closed or Dropdown chosen, the dropdown alone and ⌃⌥L free

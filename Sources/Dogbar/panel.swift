@@ -158,6 +158,12 @@ final class Store: ObservableObject {
         lastDrawing = usageDrawing
     }
 
+    /// For this opening only: the choice in Settings stays.
+    func turnUsageDrawing() {
+        usageDrawing = usageDrawing.next
+        lastDrawing = usageDrawing
+    }
+
     /// Asks Claude Code itself, which has the login: `/usage` is answered by the CLI, not the model, so it costs nothing.
     /// Only for an open island, as nothing shows it otherwise, and at most once a minute: Claude limits how often it answers.
     func fetchUsage(evenIfFresh: Bool = false) {

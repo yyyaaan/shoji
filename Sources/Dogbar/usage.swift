@@ -25,6 +25,9 @@ struct UsageReport: Equatable {
 
     static let sessionLength: TimeInterval = 5 * 3600
 
+    /// The one model's week the drawings have room for: the most used.
+    var model: UsageLimit? { others.filter { $0.name.lowercased().contains("week") }.max { $0.used < $1.used } }
+
     /// Past its reset the session's number is an old one.
     func isOver(now: Date) -> Bool { session.resets.map { $0 <= now } ?? false }
 
@@ -98,6 +101,11 @@ enum UsageLook: String, CaseIterable {
     /// The drawing for an island just opened; a surprise is never the last one again.
     func pick(after last: UsageLook?) -> UsageLook {
         self == .surprise ? Self.drawn.filter { $0 != last }.randomElement() ?? .walk : self
+    }
+
+    /// The drawing a click turns to.
+    var next: UsageLook {
+        Self.drawn[((Self.drawn.firstIndex(of: self) ?? -1) + 1) % Self.drawn.count]
     }
 }
 

@@ -51,7 +51,8 @@ extension Store {
         branches = [("~/code/acme-web", "main", nil), ("~/code/acme-api", "eng-398-search-pagination", (ahead: 2, behind: 0))]
         memo = "**Standup** 9.30: demo the webhook retry\n`pnpm test --filter billing`\n"
         usage = UsageReport(session: UsageLimit(name: "Current session", used: 42, resets: Date().addingTimeInterval(1.95 * 3600)),
-                            week: UsageLimit(name: "Current week (all models)", used: 35, resets: Date().addingTimeInterval(3 * 86400)))
+                            week: UsageLimit(name: "Current week (all models)", used: 35, resets: Date().addingTimeInterval(3 * 86400)),
+                            others: [UsageLimit(name: "Current week (Fable)", used: 33, resets: Date().addingTimeInterval(3 * 86400))])
         lastFetch = Date()
         if CommandLine.arguments.contains("--translate") {
             translate("Huomisen kokous siirtyy kello kahteen. Ota kannettava mukaan.")
