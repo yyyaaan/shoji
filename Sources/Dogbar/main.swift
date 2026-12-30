@@ -922,9 +922,11 @@ final class DogBar: NSObject, NSApplicationDelegate {
         if panel.isVisible { close() }
         if !noren.isOpen {
             reload()
+            store.pickUsageDrawing()
             watch(noren.panel)
         }
         noren.open(stage)
+        store.fetchUsage()
     }
 
     private var isOpen: Bool { panel.isVisible || noren?.isOpen == true }
@@ -1106,7 +1108,9 @@ final class DogBar: NSObject, NSApplicationDelegate {
             case "w" where Part.worktrees.isOn: withAnimation(.snappy(duration: 0.2)) { store.showWorktrees.toggle() }
             case "c" where Browser.chrome.installed: withAnimation(.snappy(duration: 0.2)) { store.choosingProfile = true }
             case "k": withAnimation(.snappy(duration: 0.2)) { store.showKeys.toggle() }
-            case "r": store.fetch()
+            case "r":
+                store.fetch()
+                store.fetchUsage(evenIfFresh: true)
             case "f": store.newFinderWindow()
             case "s": store.openShoji()
             case "m" where Part.memo.isOn: withAnimation(.snappy(duration: 0.2)) { store.showMemo.toggle() }

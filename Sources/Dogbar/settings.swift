@@ -326,6 +326,8 @@ struct SettingsView: View {
             Section("Show") {
                 ForEach(Part.allCases, id: \.self) { Toggle($0.title, isOn: m.shows($0)) }
             }
+            // Just switched on, it is what the island's Home shows next.
+            .onChange(of: Part.usage.isOn) { if $1 { s.homeCard = .usage } }
             Section {
                 Picker("Show as", selection: $s.form) {
                     ForEach(DogForm.allCases, id: \.self) { Text($0.name).tag($0) }
@@ -353,6 +355,11 @@ struct SettingsView: View {
                 }
                 Picker("Meeting countdown", selection: $s.countdown) {
                     ForEach(Countdown.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
+                if Part.usage.isOn {
+                    Picker("Claude usage", selection: $s.usageLook) {
+                        ForEach(UsageLook.allCases, id: \.self) { Text($0.name).tag($0) }
+                    }
                 }
             }
             Section {

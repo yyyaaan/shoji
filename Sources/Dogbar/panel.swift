@@ -38,10 +38,30 @@ final class Store: ObservableObject {
     @Published var showKeys = false
     @Published var showMemo = false { didSet { if !showMemo { editingMemo = false } } }
     @Published var editingMemo = false
-    /// The memo card on the island's Home, which its arrow folds away.
-    @Published var homeMemo = UserDefaults.standard.object(forKey: "homeMemo") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(homeMemo, forKey: "homeMemo") }
+    /// The card at the end of the island's Home, turned by its dots or a scroll.
+    @Published var homeCard = HomeCard(saved: UserDefaults.standard.string(forKey: "homeCard"), homeMemo: UserDefaults.standard.object(forKey: "homeMemo") as? Bool) {
+        didSet {
+            guard homeCard != oldValue else { return }
+            UserDefaults.standard.set(homeCard.rawValue, forKey: "homeCard")
+            fetchUsage()
+        }
     }
+    var homePages: [HomeCard] { HomeCard.pages(note: Part.memo.isOn, usage: Part.usage.isOn) }
+    /// Alone on Home, the card has nothing to give room to and stays.
+    var canHideCard: Bool { Part.linear.isOn || Part.github.isOn || Part.calendar.isOn }
+    var shownCard: HomeCard? { homeCard.shown(among: homePages, canHide: canHideCard) }
+    @Published var usage: UsageReport?
+    /// Why there is no usage to show, or none newer.
+    @Published var usageNote: String?
+    @Published var usageLook = UsageLook(rawValue: UserDefaults.standard.string(forKey: "usageLook") ?? "") ?? .surprise {
+        didSet { UserDefaults.standard.set(usageLook.rawValue, forKey: "usageLook") }
+    }
+    /// The one on show until the island opens again.
+    @Published var usageDrawing = UsageLook.walk
+    private var lastDrawing: UsageLook?
+    private var usageRun: HachiRun?
+    private var usageAsked: Date?
+    private var usageStopped = false
     /// Reread whenever the panel opens, so edits made in Shoji show up.
     @Published var memo = loadMemo() { didSet { if editingMemo && memo != oldValue { saveMemo(memo) } } }
     @Published var showActions = false
@@ -130,6 +150,42 @@ final class Store: ObservableObject {
                 self.ignored = loadIgnored()
                 self.onChange()
             }
+        }
+    }
+
+    func pickUsageDrawing() {
+        usageDrawing = usageLook.pick(after: lastDrawing)
+        lastDrawing = usageDrawing
+    }
+
+    /// Asks Claude Code itself, which has the login: `/usage` is answered by the CLI, not the model, so it costs nothing.
+    /// Only for an open island, as nothing shows it otherwise, and at most once a minute: Claude limits how often it answers.
+    func fetchUsage(evenIfFresh: Bool = false) {
+        guard !isDemo, Part.usage.isOn, shownCard != .hidden, stage.isOpen, usageRun == nil, !usageStopped else { return }
+        if !evenIfFresh, let usageAsked, Date().timeIntervalSince(usageAsked) < 60, usage?.isOver(now: Date()) != true { return }
+        usageAsked = Date()
+        do {
+            // Safe mode leaves out hooks and MCP servers, which would only slow it down.
+            usageRun = try HachiRun(command: "claude -p --safe-mode --no-session-persistence --output-format json", question: "/usage",
+                                    environment: ProcessInfo.processInfo.environment.forCommands, timeout: .seconds(30)) { [weak self] code, output in
+                self?.usageAnswered(code, output)
+            }
+        } catch {
+            usageNote = error.localizedDescription
+        }
+    }
+
+    private func usageAnswered(_ code: Int32?, _ output: String) {
+        usageRun = nil
+        switch UsageAnswer(json: output) {
+        case .report(let report):
+            usage = report
+            usageNote = nil
+        case .prompted:
+            usageStopped = true
+            usageNote = "This Claude Code can't tell its usage"
+        case .nothing:
+            usageNote = code == 127 ? "Claude Code not found" : code == nil ? "Claude didn't answer" : "No usage from Claude right now"
         }
     }
 
@@ -397,6 +453,48 @@ struct Shade: View {
     }
 }
 
+/// Home's card: its pages slide inside it, by a scroll or its dots.
+struct CardPages<Page: View>: View {
+    @ObservedObject var s: Store
+    let card: HomeCard
+    let pages: [HomeCard]
+    @ViewBuilder let page: (HomeCard) -> Page
+    @State private var position = ScrollPosition()
+    /// Only the user's scroll turns the saved page; layout moves the content too.
+    @State private var isScrolled = false
+
+    var body: some View {
+        GeometryReader { box in
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(pages, id: \.self) { item in
+                        page(item)
+                            .frame(width: box.size.width, height: box.size.height)
+                            .accessibilityHidden(item != card)
+                    }
+                }
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollIndicators(.never)
+            .scrollDisabled(pages.count < 2)
+            .scrollPosition($position)
+            // The page it opens on; the position alone is ignored until the first scroll.
+            .defaultScrollAnchor(card == pages.first ? .top : .bottom)
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting || phase == .tracking { isScrolled = true }
+                if phase == .idle { isScrolled = false }
+            }
+            .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.y / max($0.containerSize.height, 1)).rounded()) } action: { _, index in
+                if isScrolled, pages.indices.contains(index) { s.homeCard = pages[index] }
+            }
+            .onChange(of: card) { _, card in
+                guard !isScrolled else { return }
+                withAnimation(.snappy(duration: 0.25)) { position.scrollTo(edge: card == pages.first ? .top : .bottom) }
+            }
+        }
+    }
+}
+
 /// Inline Markdown while reading, raw text while editing; anything bigger goes to TextEdit.
 struct MemoSection: View {
     @ObservedObject var s: Store
@@ -587,9 +685,8 @@ struct PanelView: View {
     }
 
     private var home: some View {
-        let github = Part.github.isOn, calendar = Part.calendar.isOn, memo = Part.memo.isOn
-        // Alone on Home, the card has nothing to give room to and stays.
-        let alone = memo && !Part.linear.isOn && !github && !calendar
+        let github = Part.github.isOn, calendar = Part.calendar.isOn
+        let pages = s.homePages, card = s.shownCard
         return HStack(alignment: .top, spacing: 10) {
             if Part.linear.isOn { hero.frame(width: 168) }
             if github || calendar {
@@ -603,23 +700,58 @@ struct PanelView: View {
                     }
                     if calendar { meetingTile }
                 }
-            } else if !Part.linear.isOn && !memo {
+            } else if !Part.linear.isOn && pages.isEmpty {
                 Text("Nothing here is switched on in Settings").font(.system(size: 12)).foregroundStyle(.secondary).padding(8)
             }
             // The island keeps its width: the tiles give the card its room.
-            if memo && (s.homeMemo || alone) {
-                memoCard.frame(width: 168)
-                    .overlay(alignment: .leading) { if !alone { memoArrow.offset(x: -10) } }
-                    .transition(.opacity)
-            }
+            if let card, card != .hidden { homeCard(card, pages).frame(width: 168).transition(.opacity) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .trailing) { if memo && !s.homeMemo && !alone { memoArrow.offset(x: 11) } }
+        .overlay(alignment: .trailing) {
+            if let card {
+                let dots = pages + (s.canHideCard ? [.hidden] : [])
+                if dots.count > 1 { cardDots(dots, card).offset(x: 11) }
+            }
+        }
+    }
+
+    private func homeCard(_ card: HomeCard, _ pages: [HomeCard]) -> some View {
+        CardPages(s: s, card: card, pages: pages) { page in
+            if page == .usage { UsageCard(s: s) } else { memoPage }
+        }
+        .frame(minHeight: pages.contains(.usage) ? UsageCard.height : 61)
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .module(0)
+    }
+
+    /// In the island's margin, where they stay whether the card shows or not. The page on show is the longer dot; the
+    /// hollow one tucks the card away.
+    private func cardDots(_ dots: [HomeCard], _ card: HomeCard) -> some View {
+        VStack(spacing: 0) {
+            ForEach(dots, id: \.self) { dot in
+                let isOn = dot == card
+                let name = dot == .note ? "Memo" : dot == .usage ? "Claude usage" : "Hide the card"
+                Button { withAnimation(.snappy(duration: 0.25)) { s.homeCard = dot } } label: {
+                    Group {
+                        if dot == .hidden {
+                            Circle().strokeBorder(Color.white.opacity(isOn ? 0.85 : 0.4), lineWidth: 1).frame(width: 5, height: 5)
+                        } else {
+                            Capsule().fill(Color.white.opacity(isOn ? 0.8 : 0.3)).frame(width: 4, height: isOn ? 10 : 4)
+                        }
+                    }
+                    .frame(width: 10, height: 14).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(name)
+                .accessibilityLabel(name)
+                .accessibilityAddTraits(isOn ? .isSelected : [])
+            }
+        }
     }
 
     /// The memo's first lines, as many as the tiles beside it are tall; a click edits it in its tab.
-    private var memoCard: some View {
+    private var memoPage: some View {
         let text = s.memo.trimmingCharacters(in: .whitespacesAndNewlines)
         return GeometryReader { box in
             Group {
@@ -635,8 +767,7 @@ struct PanelView: View {
             .lineLimit(max(1, Int(box.size.height / 14)))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(minHeight: 41)
-        .module(10)
+        .padding(10)
         .contentShape(Rectangle())
         .onTapGesture {
             s.stage = .tray(.memo)
@@ -644,18 +775,6 @@ struct PanelView: View {
         }
         .help("Memo (M): click to edit")
         .accessibilityElement().accessibilityLabel("Memo").accessibilityValue(text).accessibilityAddTraits(.isButton)
-    }
-
-    /// A quiet handle in the gap beside the memo card, or at Home's edge once the card is folded away.
-    private var memoArrow: some View {
-        Button { withAnimation(.snappy(duration: 0.25)) { s.homeMemo.toggle() } } label: {
-            Image(systemName: s.homeMemo ? "chevron.compact.right" : "chevron.compact.left")
-                .font(.system(size: 15, weight: .medium)).foregroundStyle(.tertiary)
-                .frame(width: 10, height: 44).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(s.homeMemo ? "Hide the memo" : "Show the memo")
-        .accessibilityLabel(s.homeMemo ? "Hide the memo" : "Show the memo")
     }
 
     private var dropdown: some View {

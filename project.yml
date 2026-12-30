@@ -42,7 +42,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: fi.yan.shoji
-        MARKETING_VERSION: "0.17.2"
+        MARKETING_VERSION: "0.18.0"
         CURRENT_PROJECT_VERSION: "1"
         GENERATE_INFOPLIST_FILE: YES
         # Merged with the generated keys; holds what has no INFOPLIST_KEY_ setting (the card drag type).
@@ -94,6 +94,7 @@ targets:
       # The dog's pure rules; the rest of it is an app of its own.
       - path: Sources/Dogbar/reviews.swift
       - path: Sources/Dogbar/norenshape.swift
+      - path: Sources/Dogbar/usage.swift
     dependencies:
       - target: Shoji
     settings:
