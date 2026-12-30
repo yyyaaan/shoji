@@ -23,13 +23,16 @@ struct UsageCard: View {
         let now = Date()
         // An old session's number says nothing about the new one.
         let report = s.usage.flatMap { $0.isOver(now: now) ? nil : $0 }
-        Group {
+        // One view for the page it sits in, also while two drawings cross-fade.
+        ZStack {
             if let report {
                 UsageArt(look: s.usageDrawing, report: report, now: now, used: used)
                     .frame(width: 168, height: Self.height)
                     .onChange(of: report.session.used, initial: true) { _, new in
                         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.9)) { used = Double(new) }
                     }
+                    .id(s.usageDrawing)
+                    .transition(.opacity)
             } else {
                 VStack(spacing: 6) {
                     Dog(height: 26, collar: nil).opacity(0.5)
@@ -40,13 +43,20 @@ struct UsageCard: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
-        .onTapGesture { s.open("https://claude.ai/settings/usage") }
+        .onTapGesture(perform: turn)
         .help(report.map(summary) ?? s.usageNote ?? "Claude usage")
         .accessibilityElement().accessibilityLabel("Claude usage")
-        .accessibilityValue(report.map(summary) ?? s.usageNote ?? "").accessibilityAddTraits(.isButton)
+        .accessibilityValue(report.map(summary) ?? s.usageNote ?? "")
+        .accessibilityAddTraits(report == nil ? [] : .isButton).accessibilityHint(report == nil ? "" : "Shows the next drawing")
+        .accessibilityAction(.default, turn)
     }
 
-    /// Every limit, a model's own week included, which the drawings leave out.
+    private func turn() {
+        guard let usage = s.usage, !usage.isOver(now: Date()) else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { s.turnUsageDrawing() }
+    }
+
+    /// Every limit by name, with its reset.
     private func summary(_ report: UsageReport) -> String {
         let limits = [report.session] + [report.week].compactMap { $0 } + report.others
         return (limits.map { limit in
@@ -96,9 +106,17 @@ private struct UsageArt: View, Animatable {
 
     // MARK: Shared pieces
 
+    /// Returns the width drawn; text wider than `fit` is drawn smaller.
+    @discardableResult
     private func text(_ context: GraphicsContext, _ text: Text, at x: CGFloat, _ y: CGFloat, size: CGFloat, weight: Font.Weight = .regular,
-                      rounded: Bool = false, color: Color = .white.opacity(0.6), anchor: UnitPoint = .leading) {
-        context.draw(text.font(.system(size: size, weight: weight, design: rounded ? .rounded : .default)).foregroundStyle(color), at: CGPoint(x: x, y: y), anchor: anchor)
+                      rounded: Bool = false, color: Color = .white.opacity(0.6), anchor: UnitPoint = .leading, fit: CGFloat = .infinity) -> CGFloat {
+        let resolved = context.resolve(text.font(.system(size: size, weight: weight, design: rounded ? .rounded : .default)).foregroundStyle(color))
+        let width = resolved.measure(in: CGSize(width: 400, height: 100)).width, scale = min(fit / width, 1)
+        var context = context
+        context.translateBy(x: x, y: y)
+        context.scaleBy(x: scale, y: scale)
+        context.draw(resolved, at: .zero, anchor: anchor)
+        return width * scale
     }
 
     /// "until 15.40", after a mark once the limit is near.
@@ -107,11 +125,25 @@ private struct UsageArt: View, Animatable {
         return isNear ? Text("\(Text(Image(systemName: "exclamationmark.circle.fill")).foregroundStyle(Self.amber)) \(when)") : when
     }
 
-    private func week(_ context: GraphicsContext, left: Bool) {
-        guard let week = report.week else { return }
-        text(context, Text(verbatim: "Week"), at: 12, 109, size: 11)
-        text(context, Text(verbatim: "\(left ? 100 - min(week.used, 100) : week.used)%"), at: 45, 109, size: 11, weight: week.isNear ? .semibold : .regular,
-             color: week.isNear ? Self.amber : .white.opacity(0.85))
+    /// The week's number and, set low beside it, a model's own week: smaller and grey, with no marks of its own.
+    private func weeks(_ week: UsageLimit, left: Bool = false, model size: CGFloat, rounded: Bool = false) -> Text {
+        func share(_ limit: UsageLimit) -> String { "\(left ? 100 - min(limit.used, 100) : limit.used)%" }
+        guard let model = report.model else { return Text(verbatim: share(week)) }
+        let small = Text(verbatim: share(model)).font(.system(size: size, weight: model.isNear ? .semibold : .regular, design: rounded ? .rounded : .default))
+            .foregroundStyle(model.isNear ? Self.amber : .white.opacity(0.42)).baselineOffset(-size * 0.3)
+        return Text("\(Text(verbatim: share(week))) \(small)")
+    }
+
+    /// A low number stretches the text's box down, which would lift the week's: half of that back.
+    private func settle(_ size: CGFloat) -> CGFloat { report.model == nil ? 0 : size * 0.15 }
+
+    /// Returns the week's seven marks, `width` each at full size: from where the numbers end to the right edge, smaller the less room is left.
+    private func week(_ context: GraphicsContext, _ week: UsageLimit, left: Bool, marks width: CGFloat) -> (first: CGFloat, pitch: CGFloat, scale: CGFloat) {
+        text(context, Text(verbatim: "Week"), at: 12, 110, size: 8)
+        let end = 36 + text(context, weeks(week, left: left, model: 9), at: 36, 109 + settle(9), size: 11, weight: week.isNear ? .semibold : .regular,
+                            color: week.isNear ? Self.amber : .white.opacity(0.85))
+        let first = max(end + 4, 78), pitch = (156 - first) / (6 + width / 11.5)
+        return (first, pitch, pitch / 11.5)
     }
 
     /// Standing on `y`; the drawing itself looks left.
@@ -156,16 +188,18 @@ private struct UsageArt: View, Animatable {
 
         text(context, Text(verbatim: "\(report.session.used)%"), at: 12, 80, size: 21, weight: .semibold, rounded: true, color: tint)
         text(context, reset("until"), at: 156, 82, size: 11, anchor: .trailing)
-        week(context, left: false)
         guard let week = report.week else { return }
         // Stepping stones, one a day's worth.
+        let (first, pitch, scale) = self.week(context, week, left: false, marks: 8.8)
+        let size = CGSize(width: 8.8 * scale, height: 5.8 * scale)
         for stone in 0..<7 {
-            let shape = Path(ellipseIn: CGRect(x: 78 + 11.5 * CGFloat(stone), y: 106, width: 8.8, height: 5.8))
+            let x = first + pitch * CGFloat(stone)
+            let shape = Path(ellipseIn: CGRect(x: x, y: 109 - size.height / 2, width: size.width, height: size.height))
             context.fill(shape, with: .color(.white.opacity(0.16)))
             let share = min(max(Double(week.used) / 100 * 7 - Double(stone), 0), 1)
             guard share > 0 else { continue }
             var part = context
-            part.clip(to: Path(CGRect(x: 78 + 11.5 * CGFloat(stone), y: 104, width: 8.8 * share, height: 10)))
+            part.clip(to: Path(CGRect(x: x, y: 104, width: size.width * share, height: 10)))
             part.fill(shape, with: .color(week.isNear ? Self.amber : .white.opacity(0.75)))
         }
     }
@@ -174,17 +208,17 @@ private struct UsageArt: View, Animatable {
 
     /// What is left, where the other two show what is used.
     private func bowl(_ context: GraphicsContext) {
-        let left = 1 - min(used, 100) / 100, rim: CGFloat = 51, table: CGFloat = 80
-        dog(context, x: 92, y: table + 0.5, height: 34, facingRight: false)
+        let left = 1 - min(used, 100) / 100, rim: CGFloat = 51, table: CGFloat = 84
+        dog(context, x: 95, y: table + 0.5, height: 34, facingRight: false)
         // Drawn 68 wide, shown smaller than the dog, on the same table.
         var context = context
         let scale = 0.68
-        context.translateBy(x: 14, y: table - 83.7 * scale)
+        context.translateBy(x: 13, y: table - 83.7 * scale)
         context.scaleBy(x: scale, y: scale)
         var above = context
         above.clip(to: Path(CGRect(x: 0, y: 0, width: 168, height: rim)))
         let heap = CGSize(width: 52 + 10 * left, height: 54 * left)
-        above.fill(Path(ellipseIn: CGRect(x: 51 - heap.width / 2, y: rim - heap.height / 2, width: heap.width, height: heap.height)), with: .color(Self.rice))
+        above.fill(Path(ellipseIn: CGRect(x: 51 - heap.width / 2, y: rim - heap.height / 2, width: heap.width, height: heap.height)), with: .color(Self.rice.opacity(0.85)))
         let thin = StrokeStyle(lineWidth: 1.5 / scale, lineCap: .round, lineJoin: .round)
         if left > 0.3 {
             for (x, height, tilt) in [(40.0, 0.55, -1.0), (53, 0.72, 1), (61, 0.4, -1)] {
@@ -213,23 +247,23 @@ private struct UsageArt: View, Animatable {
 
     private func bowlTexts(_ context: GraphicsContext) {
         text(context, Text(verbatim: "\(100 - min(report.session.used, 100))%"), at: 156, 21, size: 19, weight: .semibold, rounded: true, color: tint, anchor: .trailing)
-        text(context, Text(verbatim: "left"), at: 156, 37, size: 10, anchor: .trailing)
-        text(context, reset("Refill at"), at: 12, 94, size: 10)
-        week(context, left: true)
+        text(context, report.session.resets == nil ? Text(verbatim: "remaining") : Text("remaining · \(reset("refill at"))"), at: 156, 37, size: 10, anchor: .trailing, fit: 94)
         guard let week = report.week else { return }
         // Onigiri, one a day's worth, never half eaten.
         let whole = Int((Double(100 - min(week.used, 100)) / 100 * 7).rounded())
+        let (first, pitch, scale) = self.week(context, week, left: true, marks: 9)
         for index in 0..<7 {
-            let x = 82.5 + 11.5 * CGFloat(index), isLeft = index < whole
+            let x = first + 4.5 * scale + pitch * CGFloat(index), isLeft = index < whole
+            func point(_ dx: CGFloat, _ dy: CGFloat) -> CGPoint { CGPoint(x: x + dx * scale, y: 109 + (dy - 5.5) * scale) }
             var onigiri = Path()
-            onigiri.move(to: CGPoint(x: x, y: 103.5))
-            onigiri.addQuadCurve(to: CGPoint(x: x + 4.5, y: 109.5), control: CGPoint(x: x + 1.8, y: 103.5))
-            onigiri.addQuadCurve(to: CGPoint(x: x + 3, y: 113.5), control: CGPoint(x: x + 5.8, y: 113.5))
-            onigiri.addLine(to: CGPoint(x: x - 3, y: 113.5))
-            onigiri.addQuadCurve(to: CGPoint(x: x - 4.5, y: 109.5), control: CGPoint(x: x - 5.8, y: 113.5))
-            onigiri.addQuadCurve(to: CGPoint(x: x, y: 103.5), control: CGPoint(x: x - 1.8, y: 103.5))
+            onigiri.move(to: point(0, 0))
+            onigiri.addQuadCurve(to: point(4.5, 6), control: point(1.8, 0))
+            onigiri.addQuadCurve(to: point(3, 10), control: point(5.8, 10))
+            onigiri.addLine(to: point(-3, 10))
+            onigiri.addQuadCurve(to: point(-4.5, 6), control: point(-5.8, 10))
+            onigiri.addQuadCurve(to: point(0, 0), control: point(-1.8, 0))
             context.fill(onigiri, with: .color(isLeft ? week.isNear ? Self.amber : .white.opacity(0.85) : .white.opacity(0.14)))
-            if isLeft { context.fill(Path(CGRect(x: x - 1.5, y: 110, width: 3, height: 3.5)), with: .color(.black.opacity(0.85))) }
+            if isLeft { context.fill(Path(CGRect(origin: point(-1.5, 6.5), size: CGSize(width: 3 * scale, height: 3.5 * scale))), with: .color(.black.opacity(0.85))) }
         }
     }
 
@@ -272,7 +306,7 @@ private struct UsageArt: View, Animatable {
         text(context, Text(verbatim: "\(report.session.used)%"), at: 101, 37, size: 21, weight: .semibold, rounded: true, color: tint)
         text(context, reset("to"), at: 101, 55, size: 10)
         guard let week = report.week else { return }
-        text(context, Text(verbatim: "\(week.used)%"), at: 101, 87, size: 14, weight: .semibold, rounded: true, color: week.isNear ? Self.amber : .white.opacity(0.85))
+        text(context, weeks(week, model: 10, rounded: true), at: 101, 87 + settle(10), size: 14, weight: .semibold, rounded: true, color: week.isNear ? Self.amber : .white.opacity(0.85), fit: 55)
         text(context, Text(verbatim: "week"), at: 101, 101, size: 10)
     }
 }

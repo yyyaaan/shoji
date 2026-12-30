@@ -25,6 +25,7 @@ struct UsageTests {
         // A reset past New Year is next year's.
         #expect(report.week == UsageLimit(name: "Current week (all models)", used: 35, resets: Self.date("2027-01-02T13:00:00Z")))
         #expect(report.others.map(\.name) == ["Current week (Fable)"])
+        #expect(report.model == report.others[0])
         #expect(!report.session.isNear && report.others[0].isNear)
         #expect(report.session.elapsed(of: UsageReport.sessionLength, now: now) == 0.6)
         #expect(!report.isOver(now: now) && report.isOver(now: now.addingTimeInterval(7200)))
@@ -57,6 +58,8 @@ struct UsageTests {
             }
         }
         #expect(UsageLook.bowl.pick(after: .bowl) == .bowl)
+        // A click goes round the three.
+        #expect([UsageLook.walk, .bowl, .ink, .surprise].map(\.next) == [.bowl, .ink, .walk, .walk])
     }
 
     @Test func theCardShowsWhatIsSwitchedOn() {
