@@ -71,9 +71,9 @@ func webAddress(_ text: String) -> URL? {
     return url
 }
 
-/// On unless switched off in Settings.
+/// On unless switched off in Settings; Claude's usage only once switched on, as it runs `claude`.
 enum Part: String, CaseIterable {
-    case github, linear, calendar, worktrees, memo, branches
+    case github, linear, calendar, worktrees, memo, usage, branches
 
     var title: String {
         switch self {
@@ -82,10 +82,11 @@ enum Part: String, CaseIterable {
         case .calendar: "Next meeting and countdown"
         case .worktrees: "Worktrees"
         case .memo: "Memo"
+        case .usage: "Claude usage, on the island's Home"
         case .branches: "Clone branches"
         }
     }
 
     var key: String { "show" + rawValue.prefix(1).uppercased() + rawValue.dropFirst() }
-    var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+    var isOn: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? (self != .usage) }
 }

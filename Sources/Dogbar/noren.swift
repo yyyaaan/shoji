@@ -278,7 +278,7 @@ struct NorenView: View {
                 Spacer(minLength: 0)
                 if s.showActions {
                     WingButton(symbol: "gearshape", help: "Settings (⌘,)") { s.openSettings(.dogbar) }
-                    WingButton(symbol: "arrow.clockwise", help: "Refresh (R)") { s.fetch() }
+                    WingButton(symbol: "arrow.clockwise", help: "Refresh (R)") { s.fetch(); s.fetchUsage(evenIfFresh: true) }
                     WingButton(symbol: "power", help: "Quit Dogbar and Shoji") { s.dismiss(); quitAll() }
                 } else {
                     Text(verbatim: s.fetchTime).font(.system(size: 10).monospacedDigit()).foregroundStyle(.tertiary)

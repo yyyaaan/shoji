@@ -4,8 +4,9 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 
 ## Status
 
-- **Released:** v0.17.1 (Noren, the dog's island at the notch, since v0.17.0).
-- **In progress (`noren-polish-2`, v0.17.2):** the dog rests left or right of the notch or in the menu bar (Settings › Dogbar › The dog sits), Home is Linear, the tiles and the meeting again, with a memo card its arrow folds away, and the island's Reviews rows end with the lines each PR changes. Still unproven from v0.17.1: Ask Hachi's field asks for the keyboard a tick later and again whenever the island gets it back, but the lost focus the user saw never showed in a demo driven without a click, with the old code either. Noren's checks under Now are the user's: it was built from pictures of a demo, never driven by hand.
+- **Released:** v0.18.0 (Claude's usage on the island's Home, beside the memo).
+- **In progress:** nothing.
+- **Unproven:** the island was built from pictures of a demo, so its checks below are the first by hand. Ask Hachi's field once lost the keyboard; it now asks for it again whenever the island gets it back, but the loss never showed in a demo, with the old code either.
 - **Blockers:** none.
 
 ## Tasks
@@ -14,68 +15,69 @@ Priorities follow the user's wishes. Keep items one line, small enough for one P
 
 ### Now (the user's checks)
 
-**Ask Hachi and Translate**
-- [ ] Ask Hachi by hand: with no command set, ⌘L offers Settings…, and the command typed there works on returning; an ask opens its thing, shows the reply and closes by itself; no match stays open to be changed; Esc stops a slow one, again closes; ↑ lists recent asks; ⇧Return adds a line; a click on a pane closes it, unsent text kept
-- [ ] Ask Hachi saving instead of opening: the reply shows on exit code 0; saving the front browser tab asks once to let Shoji control the browser, works after Allow, and after Don't Allow the reply says the tab couldn't be read (so far tried only from a terminal)
-- [ ] ⌃⌥T on copied Finnish, Chinese and English text: the translation on top, no clipboard prompt from macOS; ⌘C copies it; ⌃⌥T again closes; ⌃⌥D afterwards shows none; Translate using Google adds Google's below; an empty clipboard and a language not downloaded each say so
+What each part should do is in Product below and `docs/dogbar.md`; these are what only real use can tell.
 
-**Noren** (`docs/dogbar.md` › Noren)
-- [ ] At rest and open: the dog sits beside the notch and the menu bar dog is gone; a click or ⌃⌥D opens the tray, Esc, a click elsewhere, the dog again or a Space switch folds it, and the keyboard is back in the app you were in; the menus and status items beside the ears still take clicks; it shows over a full-screen app; no flicker on folding; the aurora turns on the open tray only, and stands still with Reduce Motion
-- [ ] Tabs and keys: ← → go around the tabs; 1 2 3 open Reviews with that group, ↓ from Home walks into it, ↩ opens a row; W, M and K open their tabs and again return Home; the memo edits (⌘V pastes) and Esc leaves it; C then a digit opens Chrome; a part switched off leaves its tab
-- [ ] ⌃⌥T shows only the translation, ⌘C copies it. ⌃⌥L (or A, or the paw) asks Hachi: a short reply folds the island by itself, Esc stops a slow one, ↑ lists the same recent asks as Shoji's; leaving while it runs (a click elsewhere, ⌘Tab, a Space switch) keeps the island open, the answer waits, and ⌃⌥L or a click on it brings the keyboard back; an ask that controls another app asks for that once more, naming Dogbar
-- [ ] ⌘L in Shoji on the notch display opens the island's field, and folding returns the keyboard to the pane you were in; ⌘L again closes it, or beeps while a command works; on a display without a notch, with the dog quit or with Dropdown chosen, ⌘L is Shoji's own field
-- [ ] Typing works at once, without a click, after ⌃⌥L from another app, after ⌘L in Shoji, after the paw, and after a reply that failed (the field is yours again); if it still doesn't, note which of these and what was in front
-- [ ] P opens Reviews with the whole list from any tab, again returns Home; each row ends with the lines its PR changes, as GitHub counts them, and the dropdown's rows say so in their tooltip
-- [ ] Home's memo card: it shows the memo's first lines and follows an edit; a click opens the Memo tab already editing; the arrow in the gap folds it away and the tiles widen, the arrow at Home's right edge brings it back, the island never changes width, and the choice is kept after the dog restarts; with Memo off in Settings there is no card and no arrow
-- [ ] Settings › Dogbar › The dog sits, Right of the notch: the dog moves to the right ear at once and the countdown to the left; opening, the dog rides the tray's right end without blinking and the tabs start at the far left; the status items and menus beside the ears keep their clicks
-- [ ] The dog sits, In the menu bar: the dog and its countdown are back among the status items and the notch is bare; a click on that dog or ⌃⌥D grows the tray from the notch, the menus beside the notch keep their clicks, and choosing a side brings the ears back at once
-- [ ] VoiceOver and Full Keyboard Access reach the island's dog, tabs and buttons (a System Events script listed none)
-- [ ] A near meeting: the countdown shows right of the notch from 20 minutes before, and over nothing you need there
-- [ ] An external display has the menu bar dog and its dropdown, and ⌃⌥D opens whichever belongs to the display the pointer is on; unplugged, the island alone; lid closed, the dropdown alone. With Dropdown chosen in Settings everything is as before and ⌃⌥L is free
+**Island**
+- [ ] Opening and folding (click, ⌃⌥D, Esc, a click elsewhere, a Space switch): no flicker, the keyboard returns to the app in front, the menus and status items beside the ears still take clicks, also over a full-screen app
+- [ ] The dog sits right of the notch, then in the menu bar: it moves at once, opens without blinking, and the menus keep their clicks
+- [ ] Keys: ← →, 1 2 3, ↓ from Home, ↩, P, W, M, K, C then a digit; the memo takes ⌘V, and Esc leaves it; a part switched off leaves its tab
+- [ ] Home's card: a trackpad swipe turns one page (a short nudge of a mouse wheel springs back), the hollow dot tucks it away without the island changing width, the choice survives a restart; with Memo or Claude usage off its dot is gone, with both off the card
+- [ ] Claude usage: switched on, Home opens on it; the numbers match `/usage`; note what it says before the day's first session, as only text from a running one has been tried
+- [ ] Reviews: each row's changed lines match GitHub's, also in the dropdown's tooltips
+- [ ] A near meeting's countdown, from 20 minutes before, covers nothing you need
+- [ ] Displays: an external one has the menu bar dog and ⌃⌥D follows the pointer; unplugged, the island alone; lid closed or Dropdown chosen, the dropdown alone and ⌃⌥L free
+- [ ] VoiceOver and Full Keyboard Access reach the dog, tabs and buttons (a System Events script listed none)
+
+**Ask Hachi and Translate**
+- [ ] Typing works at once after ⌃⌥L, Shoji's ⌘L, the paw and a failed reply; if not, note which and what was in front
+- [ ] An ask in Shoji and in the island: a short reply closes by itself, no match stays to be changed, Esc stops a slow one, ↑ lists the same recent asks in both; with no command set, the field offers Settings… and works on returning
+- [ ] Leaving a running ask (a click elsewhere, ⌘Tab, a Space switch) keeps the island open with its answer; ⌃⌥L or a click on it brings the keyboard back
+- [ ] ⌘L opens the island's field on the notch display and folding returns to your pane; elsewhere, with the dog quit or with Dropdown, it is Shoji's own field, which a click on a pane closes with unsent text kept
+- [ ] An ask that controls another app (saving the browser's front tab): macOS asks once for Shoji and once for Dogbar; after Don't Allow the reply says so
+- [ ] ⌃⌥T on Finnish, Chinese and English text, an empty clipboard and a language not downloaded: no clipboard prompt; ⌘C copies; ⌃⌥D afterwards shows none; Google's goes below
 
 **Dogbar and Settings**
-- [ ] Meeting tile (Settings › Dogbar › Click on the next meeting): a web address opens in the browser picked there, whatever Open links in says; another app opens; nothing filled in opens Calendar
-- [ ] Review queue: a comment-only review or Request changes leaves a PR in Me with the amber collar; your approval or a teammate's takes it off
-- [ ] Your own PR with your team asked to review: listed once, under Own, and not counted in Team or by the green collar
-- [ ] The installed dog: one dog, its editor, browser and countdown choices kept; back after a logout; Shoji's ⌘Q leaves it; its … › Quit quits Shoji (asking when busy) and then itself, and keeps both when that's cancelled, after which Shoji's ⌘Q still leaves the dog; calendar asks once and the countdown shows after that answer
-- [ ] A release DMG: Open Anyway on Shoji lets the nested dog start (its calendar prompt comes from Shoji); updating while an older dog runs replaces it at Shoji's next launch
-- [ ] Footer: Hachi's head on the Shoji button is crisp and sized like its neighbours, in light and dark
-- [ ] Settings tabs: a "not connected" note or the calendar tile opens Connections, the dog's ⌘, and gear Dogbar, Shoji's ⌘, Shoji, also from a full-screen Shoji, with the dog running and with none; each tab fits the window
-- [ ] Connections with your real keychain: GitHub and Linear read Connected, a wrong token Token found with the fetch's error; a part switched off leaves the panel and its keys (M, W); Choose… fills a folder; ⌘V pastes in the fields, and typing there with the panel open stays text; the full panel shows PRs, Linear, worktrees and branches
-- [ ] Notifications after a no: allow Shoji in System Settings, click back into Settings, and the toggle returns (Shoji running, not brought forward)
-- [ ] Memo: the old scratchpad and dogbar memo are both in `memo.md` (a note that seems missing is in `scratchpad.txt`); an edit in the dog's Memo shows in an open ⇧⌘K window, and one in ⇧⌘K the next time the dog opens; the panel's memo takes ⌘V ⌘A ⌘C ⌘X ⌘Z (M, then ↩)
-- [ ] ⌘/ shows your lists and the dog's keys on the right, and fits a Split View tile and the smallest display in use; Edit your lists (or Settings › Dogbar › Your shortcuts) opens `keys.txt`, and an edit shows in the sheet's next opening and the dog's K
+- [ ] Review queue: a comment or Request changes keeps a PR in Me, an approval by you or a teammate takes it off; your own PR with your team asked shows once, under Own, and not in the green collar
+- [ ] The installed dog: one dog, back after a logout, left by Shoji's ⌘Q; its Quit quits both, or neither when that's cancelled; the calendar asks once
+- [ ] A release DMG: Open Anyway on Shoji lets the dog start; updating over an older dog replaces it at Shoji's next launch
+- [ ] Settings: each way in opens its tab, also from a full-screen Shoji and with no dog running, and each tab fits the window; a wrong token reads Token found with the error; Choose… and ⌘V fill the fields
+- [ ] The meeting tile opens the web address in its own browser, another app, or Calendar with nothing filled in
+- [ ] Notifications after a no: allow Shoji in System Settings, click back into Settings, and the toggle returns
+- [ ] Memo: the old scratchpad and dogbar memo are both in `memo.md` (else in `scratchpad.txt`); edits in the dog and in ⇧⌘K reach each other; the dropdown's takes ⌘V ⌘A ⌘C ⌘X ⌘Z
+- [ ] ⌘/ fits a Split View tile and the smallest display; an edit to `keys.txt` shows there and in the dog's K at the next opening
+- [ ] Hachi's head on the Shoji button is crisp and sized like its neighbours, in light and dark
 
 **Agents and threads**
 - [ ] `cd ~/x; claude` on one line: the card's folder changes as Claude starts, not when it quits
 - [ ] Codex after a quit and reopen comes back with `codex resume`, also through an alias (`alias cx=codex`)
-- [ ] Sleeping agents without the wait: with Shoji quit, set an agent thread's `lastActive` in `threads.json` to `python3 -c 'import time; print(time.time() - 978307200 - 3 * 86400 - 3600)'`; reopened, its resume waits at the prompt, survives a `git pull`, and Return wakes it. With `+ 600` instead of `- 3600` and the thread unfocused, its running agent stops within 25 minutes. Settings › Shoji › Agents takes days typed or by the arrows, applied two seconds later or on leaving the window; 0 is never, and an old off carried over as 0
-- [ ] Saved names: an agent card named by Claude (its topic, or `/rename`) keeps that name after Shoji's quit and reopen before the resume has printed, after ⇧⌘T, and asleep (the `lastActive` line above); a new topic replaces it, your rename wins, `/clear` and quitting the agent return it to the folder
-- [ ] Restart in your own pane (after `exit`) takes the keyboard without a click; a dead shell's card loses its count badge; a Hub card's branch follows a `git switch` in its thread
+- [ ] Sleeping agents without the wait: with Shoji quit, set an agent thread's `lastActive` in `threads.json` to `python3 -c 'import time; print(time.time() - 978307200 - 3 * 86400 - 3600)'`; reopened, its resume waits at the prompt, survives a `git pull`, and Return wakes it. With `+ 600` instead of `- 3600` and the thread unfocused, its running agent stops within 25 minutes. The days in Settings apply two seconds after typing or on leaving the window; 0 is never
+- [ ] Saved names: a card named by Claude (its topic, or `/rename`) keeps the name after a quit and reopen, after ⇧⌘T and asleep; a new topic replaces it, your rename wins, `/clear` and quitting the agent return it to the folder
+- [ ] Restart after `exit` takes the keyboard without a click; a dead shell's card loses its count badge; a Hub card's branch follows a `git switch`
 - [ ] ⌘Q's busy list; a screenshot dragged from Finder onto Claude Code
 
 **Shelf, panes and Hub**
-- [ ] Card groups: Moon / Mountain in a card's menu (shelf and Hub) mark it; ⌘1–9 skip marked cards and ⌥⌘1–9 reach the moon ones; holding ⌘ or ⌥⌘ badges both ("1", "⌥1"), mountain cards none; ⌥⌘ with a number past the last moon card beeps and types nothing into an agent; ⌃⌘1–4 arrange the panes
-- [ ] Cards: the hover peek on full cards; mini cards glowing orange or ivory while Hachi wants them; on busy cards, cut-off text rolling now and then, out of step, and none with Reduce Motion
-- [ ] Empty pane in real use: compact rows, maximized, after ⌘K closes and after a relaunch
-- [ ] Hub cards on real threads: the last lines skip Claude Code's and Codex's input box, footer and spinner, and the reply shows (else tune `Excerpt`)
+- [ ] Moon and mountain cards: ⌘1–9 skip them, ⌥⌘1–9 reach the moon ones, holding the keys badges both; a number past the last card beeps and types nothing into an agent
+- [ ] Cards: the hover peek; mini cards glowing orange or ivory while Hachi wants them; cut-off text on busy cards rolling out of step, never with Reduce Motion
+- [ ] An empty pane in compact rows, maximized, after ⌘K closes and after a relaunch
+- [ ] Hub cards on real threads: the last lines skip the agents' input box, footer and spinner, and the reply shows (else tune `Excerpt`)
 
 **Floating windows**
-- [ ] ⌘K and ⇧⌘K windows: glass header, solid body, rounded corners, shadow, no window buttons; drag by the header, resize from the edges, open fresh at the default place; clicking a pane leaves them open and typing goes to the pane; ⌘K / ⇧⌘K bring them back, then close them; in Split View (compact, a full-screen tile) they open, move and resize inside the tile and close cleanly
-- [ ] ⌘W closes the floating window at the keyboard, else the thread; held, it closes only that one (a thread's empty pane stays until a second press)
-- [ ] Esc closes the quick terminal at an idle prompt, but reaches vim, fzf's ⌃R, less and Claude Code while they run; Esc during Japanese input cancels the composition only; the Hub's Esc still works with the windows open but not at the keyboard
+- [ ] ⌘K and ⇧⌘K: drag, resize, open fresh at the default place, stay open behind a clicked pane; in Split View they stay inside the tile
+- [ ] ⌘W closes the window at the keyboard, else the thread; held, only that one
+- [ ] Esc closes the quick terminal at an idle prompt only (not in vim, fzf's ⌃R, less or Claude Code), cancels only the composition during Japanese input, and still leaves the Hub when no window has the keyboard
 - [ ] Scratchpad: smart quotes and dashes stay off, undo works, the text survives a quit, ⌘+ / ⌘− size it
-- [ ] .md links (Settings › Shoji › Open .md links in; an old mdv choice carried over): ⌘-click a `./x.md`, `~/x.md` or absolute .md path in a pane; each of Default app, Edge and mdv opens the right file, a relative path from the thread's folder. In mdv a short file stays until q or Esc; a long one pages and quitting the pager closes the window; images show; ⌘-clicking one from an open quick terminal swaps it for the reader, which has the keyboard
+- [ ] ⌘-click a `./x.md`, `~/x.md` and absolute path with each of Default app, Edge and mdv: the right file opens; in mdv a short file stays, a long one pages, images show, and a click from an open quick terminal swaps it for the reader
 
 **Sweeps**
-- [ ] Accessibility: Interface Size 85–130% at widths near 740 and 1360, compact and ⌘K at 480 pt; VoiceOver, Full Keyboard Access, Increase Contrast, Reduce Transparency, Reduce Motion
+- [ ] Accessibility: Interface Size 85–130% at widths near 740 and 1360, compact and ⌘K at 480 pt; VoiceOver, Full Keyboard Access, Increase Contrast, Reduce Transparency, Reduce Motion (the aurora and Claude usage stand still)
 - [ ] The terminal checklist below, at the next SwiftTerm bump
 
 ### Next
-The user's wishes, recorded as they come.
-Nothing waiting.
+The user's wishes, recorded as they come: nothing waiting.
 
 ### Later
+- [ ] README's `noren.png` still shows the arrow in place of the dots; retaking it (`docs/images/README.md`) needs a terminal with Screen Recording
+- [ ] Home's card: turn a page on a short nudge of a mouse wheel
 - [ ] Hub: a running command's listening ports (libproc on the shell's children) with Open in Browser
 - [ ] mdv: Read… in a card's menu (a .md picker in the thread's folder). Not on drop: a file dropped on a pane must still paste its path for agents
 - [ ] mdv: a docs pill on a card listing the thread folder's PLAN.md, README and docs/handoffs/*

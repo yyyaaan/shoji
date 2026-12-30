@@ -46,7 +46,7 @@ Shoji is deliberately not an editor, a diff viewer or an agent client. It never 
 
 - **A collar for your reviews.** Amber when a PR waits on you, green when it waits on your team, none when the queue is clear. Paw prints, a filling bone or a rolling ball count down the last 20 minutes to your next meeting.
 - **An island at the notch.** On a MacBook the dog sits beside the notch. A click, or ⌃⌥D from anywhere, grows a black tray from it, an aurora along its edge, with a tab for each thing it holds. The dog sits left or right of the notch, or stays in the menu bar, the notch bare until then.
-- **What it holds.** Your review queue with filters and approval at a glance, Linear's inbox and assigned work, the next meeting, your worktrees (opened in Zed or VS Code), the branches your clones are on, a memo that is also Shoji's scratchpad (⇧⌘K), and Shoji itself (S). A PR leaves the queue when it's approved, by you or a teammate; a comment or requested changes keep it there.
+- **What it holds.** Your review queue with filters and approval at a glance, Linear's inbox and assigned work, the next meeting, your worktrees (opened in Zed or VS Code), the branches your clones are on, a memo that is also Shoji's scratchpad (⇧⌘K), how much of your Claude plan is used (once switched on in Settings), and Shoji itself (S). A PR leaves the queue when it's approved, by you or a teammate; a comment or requested changes keep it there.
 - **⌃⌥L asks Hachi from any app,** in the island, with the command you set for ⌘L; in Shoji, ⌘L opens it there too.
 - **⌃⌥T translates the clipboard** into English on your Mac with Apple's translation, offline; Google's translation only when you click for it.
 - **Or a dropdown in the menu bar.** Without a notch (an external display, a desktop Mac), or if you'd rather, the dog sits in the menu bar with the same things in a glass panel below it.
@@ -131,7 +131,7 @@ flowchart LR
 - Every status change, from a hook or from the terminal, goes through one path into `ThreadStore`.
 - No tmux, no multiplexer: threads persist through each CLI's own resume. On relaunch an agent thread runs `claude --resume <id>` or `codex resume <id>` at its first prompt; any other last command waits at the prompt for you to press Return. An agent unused for 3 days is put to sleep the same way, its resume left at the prompt (Settings › Shoji sets the days; 0 is never).
 - Shoji never types into a terminal on its own.
-- Dogbar is a second app inside Shoji.app, so it outlives Shoji's ⌘Q. It is the only part that goes online (GitHub's and Linear's APIs, with your tokens, and Google Translate when you click for it) or reads your calendar (macOS asks for that in Shoji's name), and it shares the memo and your shortcut lists with Shoji through two files in Shoji's support folder.
+- Dogbar is a second app inside Shoji.app, so it outlives Shoji's ⌘Q. It is the only part that goes online (GitHub's and Linear's APIs, with your tokens, and Google Translate when you click for it; for Claude's usage it runs your own `claude`, which asks Anthropic) or reads your calendar (macOS asks for that in Shoji's name), and it shares the memo and your shortcut lists with Shoji through two files in Shoji's support folder.
 
 ## Development
 
