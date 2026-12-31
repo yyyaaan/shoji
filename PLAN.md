@@ -5,7 +5,7 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 ## Status
 
 - **Released:** v0.18.2 (Home's card: a click or a scroll goes through the memo and the three drawings of Claude's usage, a model's own week only on hover; the usage on the island's Home since v0.18.0).
-- **In progress:** ⌃⌥P (reviews, first PR picked) and ⌃⌥M (memo, ready to type) from any app; the picked row follows its PR through a refresh. Built, not released.
+- **In progress:** ⌃⌥P (reviews, first PR picked) and ⌃⌥M (memo, ready to type) from any app; the picked row follows its PR through a refresh; Home's Own tile counts your approved PRs in green. Built, not released.
 - **Unproven:** the island was built from pictures of a demo, so its checks below are the first by hand. Ask Hachi's field once lost the keyboard; it now asks for it again whenever the island gets it back, but the loss never showed in a demo, with the old code either. The card's four pages ran only in a window outside the app (the opening page, a click's turn and its way round): no scroll, no island.
 - **Blockers:** none.
 

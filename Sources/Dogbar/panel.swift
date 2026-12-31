@@ -118,6 +118,8 @@ final class Store: ObservableObject {
 
     var visible: [[PR]] { groups.map { $0.filter { !ignored.contains($0.slug) } } }
     var counts: [Int] { visible.map(\.count) }
+    /// Your own PRs with their approval, ready to merge.
+    var approved: Int { visible[2].count { $0.reviewDecision == "APPROVED" } }
     var rows: [(group: Int, pr: PR)] {
         visible.enumerated().filter { filter.contains($0.offset) }.flatMap { g in g.element.map { (g.offset, $0) } }
     }
@@ -356,10 +358,11 @@ struct Chip: View {
     let text: String
     var symbol: String?
     var fill: NSColor?
+    var size: CGFloat = 10
     var body: some View {
         HStack(spacing: 3) {
             if let symbol { Image(systemName: symbol).font(.system(size: 8, weight: .bold)) }
-            Text(verbatim: text).font(.system(size: 10, weight: .semibold).monospacedDigit()).lineLimit(1)
+            Text(verbatim: text).font(.system(size: size, weight: .semibold).monospacedDigit()).lineLimit(1)
         }
         .padding(.horizontal, 5).padding(.vertical, 1)
         .foregroundStyle(fill == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.white))
@@ -886,10 +889,20 @@ struct PanelView: View {
                 .background(Circle().fill(Color.white.opacity(n > 0 ? 0.95 : 0.14)))
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: "\(n)").font(.system(size: 17, weight: .semibold, design: .rounded))
-                Text(style.name).font(.system(size: 11)).foregroundStyle(.secondary)
+                HStack(spacing: 4) {
+                    Text(style.name).font(.system(size: 11)).foregroundStyle(.secondary)
+                    if group == 2, s.approved > 0 {
+                        Chip(text: "\(s.approved)", fill: .systemGreen, size: 11)
+                            // Its padding would lift this tile's number above the other two's.
+                            .padding(.vertical, -1)
+                            .help("\(s.approved) approved").accessibilityLabel("\(s.approved) approved")
+                    }
+                }
+                .fixedSize()
             }
-            Spacer(minLength: 0)
         }
+        // From zero, so the tiles share the row equally whatever the chip adds to one.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .frame(height: 41)
         .module(10, selected: s.filter == [group])
         .contentShape(Rectangle())
