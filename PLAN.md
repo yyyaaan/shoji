@@ -5,7 +5,7 @@ The current state of Shoji: what's next, how it works and what to watch out for.
 ## Status
 
 - **Released:** v0.18.2 (Home's card: a click or a scroll goes through the memo and the three drawings of Claude's usage, a model's own week only on hover; the usage on the island's Home since v0.18.0).
-- **In progress:** nothing.
+- **In progress:** ⌃⌥P (reviews, first PR picked) and ⌃⌥M (memo, ready to type) from any app; the picked row follows its PR through a refresh. Built, not released.
 - **Unproven:** the island was built from pictures of a demo, so its checks below are the first by hand. Ask Hachi's field once lost the keyboard; it now asks for it again whenever the island gets it back, but the loss never showed in a demo, with the old code either. The card's four pages ran only in a window outside the app (the opening page, a click's turn and its way round): no scroll, no island.
 - **Blockers:** none.
 
@@ -21,6 +21,7 @@ What each part should do is in Product below and `docs/dogbar.md`; these are wha
 - [ ] Opening and folding (click, ⌃⌥D, Esc, a click elsewhere, a Space switch): no flicker, the keyboard returns to the app in front, the menus and status items beside the ears still take clicks, also over a full-screen app
 - [ ] The dog sits right of the notch, then in the menu bar: it moves at once, opens without blinking, and the menus keep their clicks
 - [ ] Keys: ← →, 1 2 3, ↓ from Home, ↩, P, W, M, K, C then a digit; the memo takes ⌘V, and Esc leaves it; a part switched off leaves its tab
+- [ ] ⌃⌥P then ↩ opens the top PR, and ⌃⌥M types at once, at the memo's end, from another app and over a full-screen one, in the island and the dropdown; again closes and the keyboard returns; with Memo switched off in Settings, ⌃⌥M reaches the app in front
 - [ ] Home's card: a click goes memo, walk, rice bowl, ink circle and round (past all three in one while the usage is still asked for); a trackpad swipe turns one page and the dot follows, a click right after it too (a short nudge of a mouse wheel springs back); the hollow dot tucks it away without the island changing width; Memo or Claude usage survives a restart; a part switched off leaves its dot, the memo alone takes a click to edit, and with both off the card is gone
 - [ ] Claude usage: switched on, Home opens on it, each time on the drawing Settings says; the numbers match `/usage`, Fable's on hover only; note what it says before the day's first session, as only text from a running one has been tried
 - [ ] Reviews: each row's changed lines match GitHub's, also in the dropdown's tooltips

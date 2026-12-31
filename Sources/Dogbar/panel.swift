@@ -31,8 +31,9 @@ final class Store: ObservableObject {
     /// Kept while the dog runs, reset at restart, so a forgotten filter can't hide PRs for long.
     @Published var filter: Set<Int> = [0, 1, 2]
     @Published var showWorktrees = false
-    /// Into PR rows, then worktrees while expanded; nil until an arrow key.
-    @Published var cursor: Int?
+    /// Into PR rows, then worktrees while expanded; nil until an arrow key or ⌃⌥P.
+    @Published var pick = RowPick()
+    var cursor: Int? { pick.index(in: walk) }
     /// "C" mode: digits pick a Chrome profile instead of toggling filters.
     @Published var choosingProfile = false
     @Published var showKeys = false
@@ -77,7 +78,7 @@ final class Store: ObservableObject {
     @Published var stage = NorenStage.ears {
         didSet {
             guard stage != oldValue else { return }
-            cursor = nil
+            pick.id = nil
             choosingProfile = false
             showActions = false
             showMemo = stage == .tray(.memo)
@@ -322,15 +323,12 @@ final class Store: ObservableObject {
         NSPasteboard.general.setString(text, forType: .string)
     }
 
-    /// The PR rows the arrows walk before any worktrees; a tab of the island walks its own list only.
-    var cursorPRs: Int { stage == .ears || stage == .tray(.reviews) ? rows.count : 0 }
-    private var cursorCount: Int { cursorPRs + (showWorktrees ? worktrees.count : 0) }
-    func move(_ step: Int) {
-        guard cursorCount > 0 else { cursor = nil; return }
-        cursor = cursor.map { min(max($0 + step, 0), cursorCount - 1) } ?? (step > 0 ? 0 : cursorCount - 1)
-    }
+    /// The PR rows the arrows walk before any worktrees; a tab of the island walks its own list only, and a failed fetch hides them.
+    var cursorPRs: Int { error != nil ? 0 : stage == .ears || stage == .tray(.reviews) ? rows.count : 0 }
+    private var walk: [String] { (cursorPRs > 0 ? rows.map(\.pr.slug) : []) + (showWorktrees ? worktrees.map(\.path) : []) }
+    func move(_ step: Int) { pick.move(step, in: walk) }
     func openCursor() {
-        guard let c = cursor, c < cursorCount else { return }
+        guard let c = cursor else { return }
         if c < cursorPRs { open(rows[c].pr.url) } else { open(worktrees[c - cursorPRs]) }
     }
     func copyCursorLink() {
@@ -1026,8 +1024,8 @@ struct PanelView: View {
 
     private var rowStack: some View {
         VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(s.rows.enumerated()), id: \.element.pr.slug) { index, row in
-                prRow(row, highlighted: s.cursor == index)
+            ForEach(s.rows, id: \.pr.slug) { row in
+                prRow(row, highlighted: s.pick.id == row.pr.slug)
             }
             // Only when the fetch limit may have cut a list short.
             ForEach(Array(s.filter.sorted().filter { s.groups[$0].count >= perQueryLimit }), id: \.self) { group in
@@ -1101,8 +1099,8 @@ struct PanelView: View {
     }
 
     private var worktreeItems: some View {
-        ForEach(Array(s.worktrees.enumerated()), id: \.element.path) { index, tree in
-            HoverRow(highlighted: s.cursor == s.cursorPRs + index, action: { s.open(tree) }) {
+        ForEach(s.worktrees, id: \.path) { tree in
+            HoverRow(highlighted: s.pick.id == tree.path, action: { s.open(tree) }) {
                 HStack(spacing: 7) {
                     Image(systemName: "arrow.triangle.branch").font(.system(size: 10, weight: .medium))
                     if let n = tree.chipText { Text(verbatim: n).font(.system(size: 10.5, weight: .medium).monospacedDigit()) }

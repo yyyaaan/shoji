@@ -62,9 +62,9 @@ extension NorenTab {
     var help: String {
         switch self {
         case .home: "Home"
-        case .reviews: "Reviews (P, 1 2 3)"
+        case .reviews: "Reviews (P, 1 2 3, ⌃⌥P)"
         case .worktrees: "Worktrees (W)"
-        case .memo: "Memo (M)"
+        case .memo: "Memo (M, ⌃⌥M)"
         case .keys: "Shortcuts (K)"
         }
     }

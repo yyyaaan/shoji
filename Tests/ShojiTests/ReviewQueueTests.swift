@@ -55,4 +55,27 @@ struct ReviewQueueTests {
         #expect(result.me == ["web#3", "web#2"])
         #expect(result.team == ["web#1"])
     }
+
+    @Test func aPickedRowIsFollowedWhenTheListChanges() {
+        var pick = RowPick()
+        pick.move(1, in: ["web#1", "web#2", "web#3"])
+        #expect(pick.id == "web#1")
+        // A refresh puts a new PR on top.
+        let refreshed = ["api#9", "web#1", "web#2"]
+        #expect(pick.index(in: refreshed) == 1)
+        pick.move(1, in: refreshed)
+        #expect(pick.id == "web#2")
+        pick.move(1, in: refreshed)
+        #expect(pick.id == "web#2")
+
+        // Approved meanwhile: nothing is picked, and the arrows start again from the end they come from.
+        #expect(pick.index(in: ["api#9", "web#1"]) == nil)
+        pick.move(1, in: ["api#9", "web#1"])
+        #expect(pick.id == "api#9")
+        pick.id = nil
+        pick.move(-1, in: ["api#9", "web#1"])
+        #expect(pick.id == "web#1")
+        pick.move(1, in: [])
+        #expect(pick.id == nil)
+    }
 }

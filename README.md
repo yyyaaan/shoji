@@ -48,6 +48,7 @@ Shoji is deliberately not an editor, a diff viewer or an agent client. It never 
 - **An island at the notch.** On a MacBook the dog sits beside the notch. A click, or ⌃⌥D from anywhere, grows a black tray from it, an aurora along its edge, with a tab for each thing it holds. The dog sits left or right of the notch, or stays in the menu bar, the notch bare until then.
 - **What it holds.** Your review queue with filters and approval at a glance, Linear's inbox and assigned work, the next meeting, your worktrees (opened in Zed or VS Code), the branches your clones are on, a memo that is also Shoji's scratchpad (⇧⌘K), how much of your Claude plan is used (once switched on in Settings), and Shoji itself (S). A PR leaves the queue when it's approved, by you or a teammate; a comment or requested changes keep it there.
 - **⌃⌥L asks Hachi from any app,** in the island, with the command you set for ⌘L; in Shoji, ⌘L opens it there too.
+- **⌃⌥P and ⌃⌥M from any app:** your review queue with the first PR picked, so Return opens it, and the memo ready to type in.
 - **⌃⌥T translates the clipboard** into English on your Mac with Apple's translation, offline; Google's translation only when you click for it.
 - **Or a dropdown in the menu bar.** Without a notch (an external display, a desktop Mac), or if you'd rather, the dog sits in the menu bar with the same things in a glass panel below it.
 - **Your shortcut lists.** Keys that keep slipping your mind, for any app, in a plain text file; the dog's Keys (K) and Shoji's ⌘/ both show them.
@@ -106,6 +107,8 @@ Every version merged to `main` publishes a DMG on [Releases](https://github.com/
 | Terminal text bigger / smaller / actual size | ⌘+ / ⌘− / ⌘0 |
 | This pane's text bigger / smaller / like the others | ⌥⌘+ / ⌥⌘− / ⌥⌘0 |
 | Open the dog's island or dropdown, from anywhere | ⌃⌥D |
+| Pull requests to review, from anywhere (↩ opens the first) | ⌃⌥P |
+| Write in the memo, from anywhere | ⌃⌥M |
 | Translate the clipboard, from anywhere | ⌃⌥T |
 | Ask Hachi from anywhere (while the island shows) | ⌃⌥L |
 | Settings (Shoji's options; what the dog shows; your accounts and the calendar) | ⌘, |

@@ -58,3 +58,16 @@ struct ReviewQueue {
 
     private func same(_ a: String, _ b: String) -> Bool { a.caseInsensitiveCompare(b) == .orderedSame }
 }
+
+/// The row the arrows are on, kept by its id: a refresh that moves the rows never puts another PR under Return.
+struct RowPick: Equatable {
+    var id: String?
+
+    func index(in rows: [String]) -> Int? { id.flatMap(rows.firstIndex) }
+
+    /// Stops at the ends; with nothing picked, or a pick that is gone, starts from the end it comes from.
+    mutating func move(_ step: Int, in rows: [String]) {
+        guard !rows.isEmpty else { id = nil; return }
+        id = rows[index(in: rows).map { min(max($0 + step, 0), rows.count - 1) } ?? (step > 0 ? 0 : rows.count - 1)]
+    }
+}
