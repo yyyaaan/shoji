@@ -472,6 +472,8 @@ struct CardPages<Page: View>: View {
     @State private var position = ScrollPosition()
     /// Only the user's scroll turns the saved page; layout moves the content too.
     @State private var isScrolled = false
+    /// The page the scroll is at: a turn it made itself needs no following.
+    @State private var index: Int?
 
     var body: some View {
         GeometryReader { box in
@@ -494,12 +496,14 @@ struct CardPages<Page: View>: View {
                 if phase == .interacting || phase == .tracking { isScrolled = true }
                 if phase == .idle { isScrolled = false }
             }
-            .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.y / max($0.containerSize.height, 1)).rounded()) } action: { _, index in
-                if isScrolled, pages.indices.contains(index) { s.turnCard(to: pages[index]) }
+            .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.y / max($0.containerSize.height, 1)).rounded()) } action: { _, new in
+                index = new
+                if isScrolled, pages.indices.contains(new) { s.turnCard(to: pages[new]) }
             }
             .onChange(of: shown) { _, shown in
-                guard !isScrolled, let index = pages.firstIndex(of: shown) else { return }
-                withAnimation(.snappy(duration: 0.25)) { position.scrollTo(y: CGFloat(index) * box.size.height) }
+                // A click while a scroll still settles is followed too.
+                guard let page = pages.firstIndex(of: shown), !(isScrolled && page == index) else { return }
+                withAnimation(.snappy(duration: 0.25)) { position.scrollTo(y: CGFloat(page) * box.size.height) }
             }
         }
     }
@@ -731,10 +735,8 @@ struct PanelView: View {
         // A click turns the card as a scroll does; a memo with no other page is edited instead.
         let turn = {
             if turns {
-                // With no usage to draw, its three pages look the same: one step past them.
                 let isDrawn = s.usage.map { !$0.isOver(now: Date()) } ?? false
-                let ring = isDrawn ? pages : pages.filter { $0 == .note || $0 == s.cardPage }
-                withAnimation(.snappy(duration: 0.25)) { s.turnCard(to: s.cardPage.next(among: ring)) }
+                withAnimation(.snappy(duration: 0.25)) { s.turnCard(to: s.cardPage.next(among: pages, only: isDrawn ? nil : s.usageDrawing)) }
             } else {
                 s.stage = .tray(.memo)
                 s.editingMemo = true

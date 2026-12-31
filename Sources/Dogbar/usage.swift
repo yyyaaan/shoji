@@ -126,8 +126,9 @@ enum CardPage: Hashable {
         cards.flatMap { $0 == .usage ? UsageLook.drawn.map(CardPage.usage) : [.note] }
     }
 
-    /// The page a click turns to: the first again after the last.
-    func next(among pages: [CardPage]) -> CardPage {
-        pages.firstIndex(of: self).map { pages[($0 + 1) % pages.count] } ?? self
+    /// The page a click turns to: the first again after the last. With no usage to draw its pages look the same, and `only` stands for all three.
+    func next(among pages: [CardPage], only drawing: UsageLook? = nil) -> CardPage {
+        let ring = drawing.map { look in pages.filter { $0 == .note || $0 == .usage(look) } } ?? pages
+        return ring.firstIndex(of: self).map { ring[($0 + 1) % ring.count] } ?? self
     }
 }

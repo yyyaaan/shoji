@@ -78,5 +78,8 @@ struct UsageTests {
         #expect(ring == [.note, .usage(.walk), .usage(.bowl), .usage(.ink)])
         #expect(ring.map { $0.next(among: ring) } == [.usage(.walk), .usage(.bowl), .usage(.ink), .note])
         #expect(CardPage.note.next(among: CardPage.pages(of: [.note])) == .note)
+        // With no usage to draw, one drawing's page stands for the three.
+        #expect([CardPage.note, .usage(.bowl)].map { $0.next(among: ring, only: .bowl) } == [.usage(.bowl), .note])
+        #expect(CardPage.usage(.bowl).next(among: CardPage.pages(of: [.usage]), only: .bowl) == .usage(.bowl))
     }
 }
