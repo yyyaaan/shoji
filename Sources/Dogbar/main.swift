@@ -8,8 +8,8 @@ let refreshInterval: TimeInterval = 300
 let menuOpenMinAge: TimeInterval = 30
 let perQueryLimit = 30
 let iconSize: CGFloat = 20
-/// ⌃⌥D, "D for dog"; ⌃⌥T translates the clipboard; ⌃⌥L asks Hachi, as ⌘L does in Shoji.
-let hotKeyCodes = [UInt32(kVK_ANSI_D), UInt32(kVK_ANSI_T), UInt32(kVK_ANSI_L)], hotKeyModifiers = UInt32(controlKey | optionKey)
+/// ⌃⌥D, "D for dog"; ⌃⌥T translates the clipboard; ⌃⌥L asks Hachi, as ⌘L does in Shoji; ⌃⌥P shows the reviews and ⌃⌥M the memo.
+let hotKeyCodes = [kVK_ANSI_D, kVK_ANSI_T, kVK_ANSI_L, kVK_ANSI_P, kVK_ANSI_M].map(UInt32.init), hotKeyModifiers = UInt32(controlKey | optionKey)
 let collarTeam = NSColor(red: 0.20, green: 0.80, blue: 0.25, alpha: 1)
 let collarMine = NSColor(red: 1.00, green: 0.70, blue: 0.05, alpha: 1)
 let iconOpacity: CGFloat = 1.0
@@ -680,7 +680,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
     private var monitors: [Any] = []
     private var timer: Timer?
     private var minuteTimer: Timer?
-    private var hotKeys: [EventHotKeyRef?] = [nil, nil, nil]
+    private var hotKeys = [EventHotKeyRef?](repeating: nil, count: hotKeyCodes.count)
     private var openedByHotKey = false
     /// While the island is chosen and a display has a notch.
     private var noren: Noren?
@@ -845,11 +845,20 @@ final class DogBar: NSObject, NSApplicationDelegate {
             switch key.id {
             case 2: dog.translate()
             case 3: dog.askHachi()
+            case 4: dog.showReviews()
+            case 5: dog.writeMemo()
             default: dog.toggle(byHotKey: true)
             }
             return noErr
         }, 1, &spec, Unmanaged.passUnretained(self).toOpaque(), nil)
         for index in 0..<2 { setHotKey(index, on: true) }
+        syncPartKeys()
+    }
+
+    /// A part switched off leaves its key to other apps.
+    private func syncPartKeys() {
+        setHotKey(3, on: Part.github.isOn)
+        setHotKey(4, on: Part.memo.isOn)
     }
 
     private func setHotKey(_ index: Int, on: Bool) {
@@ -961,6 +970,34 @@ final class DogBar: NSObject, NSApplicationDelegate {
         store.translateClipboard()
     }
 
+    /// ⌃⌥P: the whole list with its first PR picked, so Return opens it. Again closes.
+    func showReviews() {
+        // Settings can also change from a terminal, which tells nobody.
+        guard Part.github.isOn else { return syncPartKeys() }
+        if isAsking { return NSSound.beep() }
+        let wasOpen = isOpen
+        if !wasOpen { toggle(byHotKey: true) }
+        let onList = noren?.isOpen != true || store.stage == .tray(.reviews)
+        if wasOpen, onList, store.filter == [0, 1, 2], store.cursorPRs == 0 || store.cursor.map({ $0 < store.cursorPRs }) == true { return close() }
+        if let noren, noren.isOpen { noren.open(.tray(.reviews)) }
+        store.choosingProfile = false
+        store.editingMemo = false
+        store.filter = [0, 1, 2]
+        store.pick.id = store.cursorPRs > 0 ? store.rows.first?.pr.slug : nil
+    }
+
+    /// ⌃⌥M: the memo, ready to type in. Again closes.
+    func writeMemo() {
+        guard Part.memo.isOn else { return syncPartKeys() }
+        if isAsking { return NSSound.beep() }
+        if isOpen && store.editingMemo { return close() }
+        if !isOpen { toggle(byHotKey: true) }
+        if let noren, noren.isOpen { noren.open(.tray(.memo)) }
+        store.choosingProfile = false
+        store.showMemo = true
+        store.editingMemo = true
+    }
+
     @objc private func dogClicked() { toggle(byHotKey: false) }
 
     func toggle(byHotKey: Bool) {
@@ -988,7 +1025,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
         store.showMemo = false
         store.memo = loadMemo()
         store.keyGroups = PersonalKeys.load()
-        store.cursor = nil
+        store.pick.id = nil
         store.translation = nil
         if Date().timeIntervalSince(store.lastFetch ?? .distantPast) > menuOpenMinAge { store.fetch() }
     }
@@ -1151,6 +1188,7 @@ final class DogBar: NSObject, NSApplicationDelegate {
     }
 
     private func applySettings() {
+        syncPartKeys()
         store.fetch()
         store.refreshMeeting()
         store.refreshBranches()
