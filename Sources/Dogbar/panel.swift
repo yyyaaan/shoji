@@ -38,7 +38,7 @@ final class Store: ObservableObject {
     @Published var showKeys = false
     @Published var showMemo = false { didSet { if !showMemo { editingMemo = false } } }
     @Published var editingMemo = false
-    /// The card at the end of the island's Home, turned by its dots or a scroll.
+    /// The card at the end of the island's Home, turned by its dots, a click or a scroll.
     @Published var homeCard = HomeCard(saved: UserDefaults.standard.string(forKey: "homeCard"), homeMemo: UserDefaults.standard.object(forKey: "homeMemo") as? Bool) {
         didSet {
             guard homeCard != oldValue else { return }
@@ -50,6 +50,8 @@ final class Store: ObservableObject {
     /// Alone on Home, the card has nothing to give room to and stays.
     var canHideCard: Bool { Part.linear.isOn || Part.github.isOn || Part.calendar.isOn }
     var shownCard: HomeCard? { homeCard.shown(among: homePages, canHide: canHideCard) }
+    var cardPages: [CardPage] { CardPage.pages(of: homePages) }
+    var cardPage: CardPage { shownCard == .usage ? .usage(usageDrawing) : .note }
     @Published var usage: UsageReport?
     /// Why there is no usage to show, or none newer.
     @Published var usageNote: String?
@@ -158,10 +160,12 @@ final class Store: ObservableObject {
         lastDrawing = usageDrawing
     }
 
-    /// For this opening only: the choice in Settings stays.
-    func turnUsageDrawing() {
-        usageDrawing = usageDrawing.next
-        lastDrawing = usageDrawing
+    /// A drawing turned to is for this opening only: the choice in Settings stays.
+    func turnCard(to page: CardPage) {
+        guard case .usage(let look) = page else { homeCard = .note; return }
+        usageDrawing = look
+        lastDrawing = look
+        homeCard = .usage
     }
 
     /// Asks Claude Code itself, which has the login: `/usage` is answered by the CLI, not the model, so it costs nothing.
@@ -459,15 +463,17 @@ struct Shade: View {
     }
 }
 
-/// Home's card: its pages slide inside it, by a scroll or its dots.
+/// Home's card: its pages slide inside it, by a scroll, a click or its dots.
 struct CardPages<Page: View>: View {
     @ObservedObject var s: Store
-    let card: HomeCard
-    let pages: [HomeCard]
-    @ViewBuilder let page: (HomeCard) -> Page
+    let shown: CardPage
+    let pages: [CardPage]
+    @ViewBuilder let page: (CardPage) -> Page
     @State private var position = ScrollPosition()
     /// Only the user's scroll turns the saved page; layout moves the content too.
     @State private var isScrolled = false
+    /// The page the scroll is at: a turn it made itself needs no following.
+    @State private var index: Int?
 
     var body: some View {
         GeometryReader { box in
@@ -476,7 +482,7 @@ struct CardPages<Page: View>: View {
                     ForEach(pages, id: \.self) { item in
                         page(item)
                             .frame(width: box.size.width, height: box.size.height)
-                            .accessibilityHidden(item != card)
+                            .accessibilityHidden(item != shown)
                     }
                 }
             }
@@ -485,17 +491,19 @@ struct CardPages<Page: View>: View {
             .scrollDisabled(pages.count < 2)
             .scrollPosition($position)
             // The page it opens on; the position alone is ignored until the first scroll.
-            .defaultScrollAnchor(card == pages.first ? .top : .bottom)
+            .defaultScrollAnchor(UnitPoint(x: 0.5, y: CGFloat(pages.firstIndex(of: shown) ?? 0) / CGFloat(max(pages.count - 1, 1))))
             .onScrollPhaseChange { _, phase in
                 if phase == .interacting || phase == .tracking { isScrolled = true }
                 if phase == .idle { isScrolled = false }
             }
-            .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.y / max($0.containerSize.height, 1)).rounded()) } action: { _, index in
-                if isScrolled, pages.indices.contains(index) { s.homeCard = pages[index] }
+            .onScrollGeometryChange(for: Int.self) { Int(($0.contentOffset.y / max($0.containerSize.height, 1)).rounded()) } action: { _, new in
+                index = new
+                if isScrolled, pages.indices.contains(new) { s.turnCard(to: pages[new]) }
             }
-            .onChange(of: card) { _, card in
-                guard !isScrolled else { return }
-                withAnimation(.snappy(duration: 0.25)) { position.scrollTo(edge: card == pages.first ? .top : .bottom) }
+            .onChange(of: shown) { _, shown in
+                // A click while a scroll still settles is followed too.
+                guard let page = pages.firstIndex(of: shown), !(isScrolled && page == index) else { return }
+                withAnimation(.snappy(duration: 0.25)) { position.scrollTo(y: CGFloat(page) * box.size.height) }
             }
         }
     }
@@ -692,7 +700,7 @@ struct PanelView: View {
 
     private var home: some View {
         let github = Part.github.isOn, calendar = Part.calendar.isOn
-        let pages = s.homePages, card = s.shownCard
+        let card = s.shownCard
         return HStack(alignment: .top, spacing: 10) {
             if Part.linear.isOn { hero.frame(width: 168) }
             if github || calendar {
@@ -706,27 +714,43 @@ struct PanelView: View {
                     }
                     if calendar { meetingTile }
                 }
-            } else if !Part.linear.isOn && pages.isEmpty {
+            } else if !Part.linear.isOn && s.homePages.isEmpty {
                 Text("Nothing here is switched on in Settings").font(.system(size: 12)).foregroundStyle(.secondary).padding(8)
             }
             // The island keeps its width: the tiles give the card its room.
-            if let card, card != .hidden { homeCard(card, pages).frame(width: 168).transition(.opacity) }
+            if let card, card != .hidden { homeCard.frame(width: 168).transition(.opacity) }
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .trailing) {
             if let card {
-                let dots = pages + (s.canHideCard ? [.hidden] : [])
+                let dots = s.homePages + (s.canHideCard ? [.hidden] : [])
                 if dots.count > 1 { cardDots(dots, card).offset(x: 11) }
             }
         }
     }
 
-    private func homeCard(_ card: HomeCard, _ pages: [HomeCard]) -> some View {
-        CardPages(s: s, card: card, pages: pages) { page in
-            if page == .usage { UsageCard(s: s) } else { memoPage }
+    private var homeCard: some View {
+        let pages = s.cardPages, turns = pages.count > 1
+        // A click turns the card as a scroll does; a memo with no other page is edited instead.
+        let turn = {
+            if turns {
+                let isDrawn = s.usage.map { !$0.isOver(now: Date()) } ?? false
+                withAnimation(.snappy(duration: 0.25)) { s.turnCard(to: s.cardPage.next(among: pages, only: isDrawn ? nil : s.usageDrawing)) }
+            } else {
+                s.stage = .tray(.memo)
+                s.editingMemo = true
+            }
         }
-        .frame(minHeight: pages.contains(.usage) ? UsageCard.height : 61)
+        return CardPages(s: s, shown: s.cardPage, pages: pages) { page in
+            Group {
+                if case .usage(let look) = page { UsageCard(s: s, look: look) } else { memoPage.help(turns ? "Memo (M)" : "Memo (M): click to edit") }
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(perform: turn)
+            .accessibilityAddTraits(.isButton).accessibilityHint(turns ? "Shows the next page" : "").accessibilityAction(.default, turn)
+        }
+        .frame(minHeight: s.homePages.contains(.usage) ? UsageCard.height : 61)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .module(0)
     }
@@ -756,7 +780,7 @@ struct PanelView: View {
         }
     }
 
-    /// The memo's first lines, as many as the tiles beside it are tall; a click edits it in its tab.
+    /// The memo's first lines, as many as the tiles beside it are tall.
     private var memoPage: some View {
         let text = s.memo.trimmingCharacters(in: .whitespacesAndNewlines)
         return GeometryReader { box in
@@ -774,13 +798,7 @@ struct PanelView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .padding(10)
-        .contentShape(Rectangle())
-        .onTapGesture {
-            s.stage = .tray(.memo)
-            s.editingMemo = true
-        }
-        .help("Memo (M): click to edit")
-        .accessibilityElement().accessibilityLabel("Memo").accessibilityValue(text).accessibilityAddTraits(.isButton)
+        .accessibilityElement().accessibilityLabel("Memo").accessibilityValue(text)
     }
 
     private var dropdown: some View {

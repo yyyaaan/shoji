@@ -20,13 +20,10 @@ struct UsageLimit: Equatable {
 struct UsageReport: Equatable {
     var session: UsageLimit
     var week: UsageLimit?
-    /// A model's own week.
+    /// A model's own week: named on hover, not drawn.
     var others: [UsageLimit] = []
 
     static let sessionLength: TimeInterval = 5 * 3600
-
-    /// The one model's week the drawings have room for: the most used.
-    var model: UsageLimit? { others.filter { $0.name.lowercased().contains("week") }.max { $0.used < $1.used } }
 
     /// Past its reset the session's number is an old one.
     func isOver(now: Date) -> Bool { session.resets.map { $0 <= now } ?? false }
@@ -102,11 +99,6 @@ enum UsageLook: String, CaseIterable {
     func pick(after last: UsageLook?) -> UsageLook {
         self == .surprise ? Self.drawn.filter { $0 != last }.randomElement() ?? .walk : self
     }
-
-    /// The drawing a click turns to.
-    var next: UsageLook {
-        Self.drawn[((Self.drawn.firstIndex(of: self) ?? -1) + 1) % Self.drawn.count]
-    }
 }
 
 /// The card at the end of the island's Home: one of its pages, or tucked away.
@@ -123,5 +115,20 @@ enum HomeCard: String {
     /// What shows of `pages`: a page switched off in Settings gives way to the other. Nil without any.
     func shown(among pages: [HomeCard], canHide: Bool) -> HomeCard? {
         self == .hidden && canHide && !pages.isEmpty ? .hidden : pages.contains(self) ? self : pages.first
+    }
+}
+
+/// A page of the card, in the order a click or a scroll turns them: the memo, then each drawing of the usage.
+enum CardPage: Hashable {
+    case note, usage(UsageLook)
+
+    static func pages(of cards: [HomeCard]) -> [CardPage] {
+        cards.flatMap { $0 == .usage ? UsageLook.drawn.map(CardPage.usage) : [.note] }
+    }
+
+    /// The page a click turns to: the first again after the last. With no usage to draw its pages look the same, and `only` stands for all three.
+    func next(among pages: [CardPage], only drawing: UsageLook? = nil) -> CardPage {
+        let ring = drawing.map { look in pages.filter { $0 == .note || $0 == .usage(look) } } ?? pages
+        return ring.firstIndex(of: self).map { ring[($0 + 1) % ring.count] } ?? self
     }
 }
